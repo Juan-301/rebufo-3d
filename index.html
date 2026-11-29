@@ -1152,10 +1152,13 @@ async function addOSM(data, tr, prof, minY) {
     if (ring.length < 3) continue;
     let cx = 0, cz = 0; for (const p of ring) { cx += p[0]; cz += p[1]; } cx /= ring.length; cz /= ring.length;
     const r = near(cx, cz); if (r.i >= 0 && r.d < 11) continue;
+    // solo el entorno cercano a la pista (en ciudades OSM trae miles de edificios)
+    let dmin = 1e12; for (const p of samp) { const d = (p.x - cx) ** 2 + (p.z - cz) ** 2; if (d < dmin) dmin = d; }
+    if (dmin > (k === 'wood' || k === 'water' ? 1500 : 650) ** 2) continue;
     const y = groundY(cx, cz);
     try {
       if (k === 'bld' || k === 'stand') {
-        if (nb++ > 6000) continue;
+        if (nb++ > 5000) continue;
         const hh = h || (k === 'stand' ? 14 : 8 + (Math.abs(Math.round(cx * 7 + cz * 3)) % 5));
         B.poly(ring, y, hh, k === 'stand' ? '#8f9aa6' : BLD[Math.abs(Math.round(cx + cz)) % BLD.length], k === 'stand' ? SEATS[Math.abs(Math.round(cx)) % SEATS.length] : '#9b958c');
       } else if (k === 'water') F.flat(ring, y + .05, '#2f6f9f');
