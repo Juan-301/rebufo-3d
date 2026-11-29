@@ -32,7 +32,7 @@ header .sp{flex:1}
 #tower h2{margin:2px 6px 6px;font-size:13px;color:var(--dim);font-weight:600;display:flex;justify-content:space-between}
 #tower h2 b{color:var(--acc)}#tower .short{display:none}
 #rows{list-style:none;margin:0;padding:0}
-#rows li{display:grid;grid-template-columns:22px 4px 1fr auto;gap:7px;align-items:center;padding:3px 6px;border-radius:7px;cursor:pointer;font-variant-numeric:tabular-nums}
+#rows li{display:grid;grid-template-columns:22px 4px 1fr 16px auto;gap:7px;align-items:center;padding:3px 6px;border-radius:7px;cursor:pointer;font-variant-numeric:tabular-nums}
 #rows li:hover{background:rgba(255,255,255,.06)}
 #rows li.on{background:rgba(255,214,10,.16)}
 #rows .p{color:var(--dim);text-align:right;font-weight:600}
@@ -84,6 +84,51 @@ footer{position:fixed;left:calc(env(safe-area-inset-left) + 10px);right:calc(env
 .seg button.on{background:var(--acc);color:#111;font-weight:700}
 .acts{display:flex;gap:10px;justify-content:flex-end;margin-top:6px}
 #msg{min-height:20px;font-size:14px;color:#ff9b8a;margin:4px 0 0}
+.tl{flex:1;position:relative;display:flex;align-items:center}
+.tl #scrub{width:100%;position:relative;z-index:1}
+#marks{position:absolute;left:8px;right:8px;top:50%;height:10px;margin-top:-5px;pointer-events:none}
+#marks i{position:absolute;top:0;bottom:0;border-radius:2px;opacity:.85}
+#marks i.pit{width:2px;background:#fff;top:-4px;bottom:-4px;opacity:.9}
+#rows .ty{width:16px;height:16px;border-radius:50%;font-size:10px;font-weight:900;display:grid;place-items:center;color:#111;font-style:normal}
+#ana{position:fixed;right:calc(env(safe-area-inset-right) + 10px);top:calc(env(safe-area-inset-top) + 64px);bottom:calc(env(safe-area-inset-bottom) + 84px);width:min(640px,calc(100% - 230px));z-index:4;display:flex;flex-direction:column;overflow:hidden}
+#ana[hidden]{display:none}
+body.ana-open #cams,body.ana-open #hud{display:none}
+.ana-h{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ana-h>b{font-size:18px}
+.tabs{display:flex;gap:4px;flex:1;overflow-x:auto;scrollbar-width:none}
+.tabs button{flex:none;min-height:34px;padding:0 10px;border:0;border-radius:8px;background:transparent;white-space:nowrap}
+.tabs button.on{background:var(--acc);color:#111;font-weight:700}
+#anaBody{flex:1;overflow:auto;padding:12px 14px 18px}
+#anaBody h4{margin:14px 0 6px;font-size:14px;color:var(--dim);font-weight:600}
+#anaBody .chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+#anaBody .chips button{min-height:30px;padding:0 9px;border-radius:7px;border:1px solid var(--line);background:#14171c;font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px}
+#anaBody .chips button i{width:4px;height:14px;border-radius:2px}
+#anaBody .chips button.on{border-color:var(--acc);background:rgba(255,214,10,.14)}
+#anaBody .opt{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--dim);margin:4px 0 8px}
+#anaBody .fig{position:relative;width:100%}
+#anaBody svg{display:block;width:100%;overflow:visible}
+#anaBody svg text{fill:var(--dim);font:11px "Titillium Web",system-ui,sans-serif}
+#anaBody svg .ax{stroke:rgba(255,255,255,.12)}
+#anaBody svg .cur{stroke:var(--acc);stroke-dasharray:3 3}
+#anaBody table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+#anaBody td,#anaBody th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+#anaBody th{color:var(--dim);font-weight:600}
+#anaBody td:first-child,#anaBody th:first-child{text-align:left}
+#anaBody .empty{color:var(--dim);padding:24px 0;text-align:center}
+#anaBody .rcl{list-style:none;margin:0;padding:0}
+#anaBody .rcl li{display:grid;grid-template-columns:44px 1fr auto;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px;align-items:center}
+#anaBody .rcl li b{color:var(--dim)}
+#anaBody .rcl button,#anaBody .go{min-height:30px;padding:0 10px;border-radius:7px;border:1px solid var(--line);background:#14171c;font-size:12px}
+#anaBody .row{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:10px}
+#anaBody .row label{display:grid;gap:3px;font-size:12px;color:var(--dim)}
+#anaBody .row select,#anaBody .row input{min-height:38px;font-size:15px;border-radius:8px;border:1px solid var(--line);background:#14171c;padding:0 8px}
+#anaBody .row input{width:76px}
+#anaBody .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:8px 0}
+#anaBody .kpis div{border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+#anaBody .kpis small{display:block;color:var(--dim);font-size:12px}
+#anaBody .kpis b{font-size:18px;font-variant-numeric:tabular-nums}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--dim);margin:6px 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 #rc{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 62px);max-width:min(560px,70vw);padding:8px 14px;font-size:14px;z-index:4;text-align:center}
 #rc[hidden]{display:none}
 #rc b{color:var(--acc);margin-right:8px}
@@ -99,13 +144,17 @@ footer{position:fixed;left:calc(env(safe-area-inset-left) + 10px);right:calc(env
 @media(max-width:700px){
  #tower{width:104px;top:calc(env(safe-area-inset-top) + 60px);max-height:min(46%,330px);padding:4px}
  #tower .full{display:none}#tower .short{display:inline}
- #rows li{grid-template-columns:18px 3px 1fr;gap:5px;padding:2px 4px;font-size:13px}
+ #rows li{grid-template-columns:18px 3px 1fr 16px;gap:5px;padding:2px 4px;font-size:13px}
  #rows .l{display:none}
  #cams{top:auto;left:calc(env(safe-area-inset-left) + 10px);bottom:calc(env(safe-area-inset-bottom) + 124px);flex-direction:row;overflow-x:auto;padding:4px;scrollbar-width:none}
  #cams .lbl{display:none}
  .chip{min-height:34px;padding:0 9px;font-size:13px}
  footer{flex-wrap:wrap;gap:8px}
- #scrub{order:5;flex-basis:100%}
+ .tl{order:5;flex-basis:100%}
+ #ana{left:0;right:0;top:0;bottom:0;width:auto;border-radius:0;z-index:6;padding-top:env(safe-area-inset-top)}
+ #btnAna{padding:0 10px}
+ .ana-h .tabs{order:3;flex-basis:100%}
+ .ana-h>b{flex:1}
  #lapLbl{flex:1;min-width:0}
  #focus{bottom:auto;top:calc(env(safe-area-inset-top) + 60px);left:auto;right:calc(env(safe-area-inset-right) + 10px);transform:none;padding:4px 10px}
  #focus b{font-size:15px}
@@ -124,6 +173,7 @@ footer{position:fixed;left:calc(env(safe-area-inset-left) + 10px);right:calc(env
 <header>
  <div class="brand pan"><b>REBU<i>FO</i></b><span id="title">Cargando…</span></div>
  <div class="sp"></div>
+ <button class="btn" id="btnAna">Análisis</button>
  <button class="btn pri" id="btnSes">Sesión</button>
 </header>
 
@@ -152,7 +202,7 @@ footer{position:fixed;left:calc(env(safe-area-inset-left) + 10px);right:calc(env
 <footer class="pan">
  <button id="play" aria-label="Reproducir"></button>
  <div id="lapLbl">V 1/1<small>00:00</small></div>
- <input id="scrub" type="range" min="0" max="1000" step="100" value="0" aria-label="Línea de tiempo">
+ <div class="tl"><div id="marks" aria-hidden="true"></div><input id="scrub" type="range" min="0" max="1000" step="100" value="0" aria-label="Línea de tiempo"></div>
  <button class="btn" id="spd" aria-label="Velocidad">1×</button>
  <select id="sky" aria-label="Ambiente">
   <option value="dia">Día</option><option value="atardecer">Atardecer</option><option value="noche">Noche</option><option value="lluvia">Lluvia</option>
@@ -166,11 +216,11 @@ footer{position:fixed;left:calc(env(safe-area-inset-left) + 10px);right:calc(env
   <div class="seg" role="tablist">
    <button type="button" id="srcDemo" class="on">Simulada</button>
    <button type="button" id="srcReal">Repetición</button>
-   <button type="button" id="srcLive">En vivo</button>
+   <button type="button" id="srcLive">En vivo <small>beta</small></button>
   </div>
   <div id="liveFields" hidden>
    <div class="f"><label for="relay">Servidor relay</label><input id="relay" type="url" placeholder="wss://rebufo-relay.onrender.com" autocomplete="off" spellcheck="false"></div>
-   <div class="note">Se conecta a tu relay, que reenvía el feed de tiempos en vivo de F1. Los coches van unos 3 segundos detrás del directo. Si el relay de Render estaba dormido, tarda hasta un minuto en despertar.</div>
+   <div class="note">Beta: necesita el relay desplegado (ver README del repo). Se conecta a tu relay, que reenvía el feed de tiempos en vivo de F1. Los coches van unos 3 segundos detrás del directo. Si el relay de Render estaba dormido, tarda hasta un minuto en despertar.</div>
   </div>
   <div id="realFields" hidden>
    <div class="f"><label for="year">Temporada</label>
@@ -178,9 +228,9 @@ footer{position:fixed;left:calc(env(safe-area-inset-left) + 10px);right:calc(env
    <div class="f"><label for="sess">Sesión</label><select id="sess"><option value="">Cargando sesiones…</option></select></div>
    <div class="row2">
     <div class="f"><label for="lapA">Desde vuelta</label><input id="lapA" type="number" min="1" value="1" inputmode="numeric"></div>
-    <div class="f"><label for="lapB">Hasta vuelta</label><input id="lapB" type="number" min="1" value="10" inputmode="numeric"></div>
+    <div class="f"><label for="lapB">Hasta vuelta</label><input id="lapB" type="number" min="1" placeholder="Final" inputmode="numeric"></div>
    </div>
-   <div class="note">Máximo 25 vueltas por carga. Los datos vienen de OpenF1. Durante una sesión en vivo el acceso gratis se bloquea hasta 30 min después de que termine.</div>
+   <div class="note">Deja "Hasta vuelta" vacío para cargar la sesión completa (tarda cerca de un minuto la primera vez; después queda en caché). Los datos vienen de OpenF1. Durante una sesión en vivo el acceso gratis se bloquea hasta 30 min después de que termine.</div>
   </div>
   <div id="demoFields"><div class="note">12 vueltas en un circuito inventado, con 20 coches y equipos ficticios. Datos simulados.</div></div>
   <div id="msg" role="status"></div>
@@ -192,6 +242,16 @@ footer{position:fixed;left:calc(env(safe-area-inset-left) + 10px);right:calc(env
 </div>
 
 <div id="rc" class="pan" hidden aria-live="polite"></div>
+<aside id="ana" class="pan" hidden aria-label="Análisis">
+ <div class="ana-h">
+  <b>Análisis</b>
+  <div class="tabs" role="tablist">
+   <button type="button" data-tab="ritmo" class="on">Ritmo</button><button type="button" data-tab="pos">Posiciones</button><button type="button" data-tab="estr">Estrategia</button><button type="button" data-tab="tel">Telemetría</button><button type="button" data-tab="carrera">Carrera</button>
+  </div>
+  <button type="button" class="btn" id="anaX">Cerrar</button>
+ </div>
+ <div id="anaBody"></div>
+</aside>
 <div id="load" class="pan" hidden><div class="t" id="loadT">Cargando…</div><div class="b"><i id="loadB"></i></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -372,11 +432,11 @@ async function call(url) {
   return fetch(url);
 }
 async function detailOf(r) { try { const j = await r.json(); return j.detail || j.error || j.detail || ''; } catch (e) { return ''; } }
-async function api(path) {
+async function api(path, compactOk) {
   let viaProxy = PROXY, lastErr = '';
   for (let a = 0; a < 6; a++) {
     let r;
-    try { r = await call(viaProxy ? '/api/openf1?p=' + encodeURIComponent(path) : API + path); }
+    try { r = await call(viaProxy ? '/api/openf1?p=' + encodeURIComponent(path) + (compactOk ? '&c=1' : '') : API + path); }
     catch (e) {
       if (viaProxy) { viaProxy = false; continue; }
       throw new Error('No hay conexión con OpenF1. ' + LIVE_MSG);
@@ -418,9 +478,10 @@ async function loadReal(sess, A, B, progress) {
   const rawCars = [];
   for (let i = 0; i < nums.length; i++) {
     const d = drivers.find(q => q.driver_number === nums[i]);
-    progress('Telemetría ' + (d.name_acronym || nums[i]) + ' (' + (i + 1) + '/' + nums.length + ')', .12 + .85 * i / nums.length);
-    const loc = await api('location?session_key=' + k + '&driver_number=' + nums[i] + '&date>=' + isoQ(t0) + '&date<=' + isoQ(t1));
-    const pts = loc.filter(p => p.x || p.y).map(p => ({ t: pd(p.date), x: p.x, y: p.y, z: p.z })).filter(p => isFinite(p.t)).sort((a, b) => a.t - b.t);
+    progress('Recorrido de ' + (d.name_acronym || nums[i]) + ' (' + (i + 1) + '/' + nums.length + ')', .12 + .8 * i / nums.length);
+    const loc = await api('location?session_key=' + k + '&driver_number=' + nums[i] + '&date>=' + isoQ(t0) + '&date<=' + isoQ(t1), true);
+    const pts = (loc.rows ? loc.rows.map(r => ({ t: r[0], x: r[1], y: r[2], z: r[3] })) : loc.filter(p => p.x || p.y).map(p => ({ t: pd(p.date), x: p.x, y: p.y, z: p.z })))
+      .filter(p => isFinite(p.t)).sort((a, b) => a.t - b.t);
     if (pts.length > 10) rawCars.push({ d, pts });
   }
   if (!rawCars.length) throw new Error('OpenF1 no tiene posiciones de coches para esa sesión.');
@@ -469,6 +530,11 @@ async function loadReal(sess, A, B, progress) {
     progress('Diferencias de tiempo…', .98);
     try { ints = await api('intervals?session_key=' + k + '&date>=' + isoQ(t0) + '&date<=' + isoQ(t1)); } catch (e) { ints = []; }
   }
+  // estrategia y contexto de carrera (opcionales: si fallan, el resto sigue)
+  progress('Neumáticos, boxes y dirección de carrera…', .99);
+  const opt = async q => { try { return await api(q); } catch (e) { return []; } };
+  const stints = await opt('stints?session_key=' + k), pits = await opt('pit?session_key=' + k);
+  const rcAll = await opt('race_control?session_key=' + k), weather = await opt('weather?session_key=' + k);
   const cars = rawCars.map(rc => {
     const d = rc.d, n = d.driver_number;
     const w = rc.pts.map(W);
@@ -479,10 +545,16 @@ async function loadReal(sess, A, B, progress) {
       t: Float64Array.from(rc.pts.map(p => p.t - t0)), x: Float32Array.from(w.map(p => p.x)), y: Float32Array.from(w.map(p => p.y)), z: Float32Array.from(w.map(p => p.z)),
       laps: lp.length ? lp : [{ n: A, t: 0 }], pos: ps,
       gap: ints.filter(q => q.driver_number === n).map(q => ({ t: pd(q.date) - t0, g: q.gap_to_leader, i: q.interval })).sort((a, b) => a.t - b.t),
-      tel: null, telState: 'none' };
+      tel: null, telState: 'none',
+      lapInfo: Object.fromEntries(laps.filter(l => l.driver_number === n).map(l => [l.lap_number, { dur: l.lap_duration, pitOut: !!l.is_pit_out_lap, s: [l.duration_sector_1, l.duration_sector_2, l.duration_sector_3], st: l.st_speed }])),
+      stints: stints.filter(q => q.driver_number === n).sort((a, b) => a.stint_number - b.stint_number).map(q => ({ c: (q.compound || '').toUpperCase(), a: q.lap_start, b: q.lap_end, age: q.tyre_age_at_start })),
+      pits: pits.filter(q => q.driver_number === n).map(q => ({ lap: q.lap_number, t: pd(q.date) - t0, dur: q.pit_duration ?? q.lane_duration ?? null, stop: q.stop_duration ?? null })).sort((a, b) => a.t - b.t) };
   });
-  return { title: (sess.country_name || '') + ' ' + sess.year + ' · ' + sess.session_name + ' · V' + A + '–' + B, cars, track, pit, corners, maxLap, duration: t1 - t0,
-    real: { k, t0, t1 } };
+  const rc = rcAll.map(m => ({ t: pd(m.date) - t0, lap: m.lap_number, cat: m.category || '', flag: m.flag || '', msg: m.message || '', num: m.driver_number || null, scope: m.scope || '' })).filter(m => isFinite(m.t)).sort((a, b) => a.t - b.t);
+  const wx = weather.map(w => ({ t: pd(w.date) - t0, air: w.air_temperature, track: w.track_temperature, rain: w.rainfall, hum: w.humidity, wind: w.wind_speed })).filter(w => isFinite(w.t)).sort((a, b) => a.t - b.t);
+  const full = A === 1 && B === maxLap;
+  return { title: (sess.country_name || '') + ' ' + sess.year + ' · ' + sess.session_name + (full ? '' : ' · V' + A + '–' + B), cars, track, pit, corners, maxLap, duration: t1 - t0,
+    real: { k, t0, t1 }, rc, wx, lapRange: [A, B], isRace: /Race|Sprint/.test(sess.session_name) };
 }
 
 /* ---------- escena ---------- */
@@ -623,7 +695,9 @@ function buildWorld(data) {
   orb.target.set((x0 + x1) / 2, 0, (z0 + z1) / 2); orb.dist = trackSize * .95 * Math.max(1, .9 / camera.aspect); orb.phi = .85;
   orbCenter.copy(orb.target);
   applySky($('sky').value);
+  anaSel = null; tel2.a = tel2.b = tel2.lap = tel2.lapB = null; tel2.res = null; tel2.err = ''; lastRc = -1; marksFocus = null;
   updateUI(true);
+  if (!$('ana').hidden) renderAna();
 }
 
 /* ---------- muestreo ---------- */
@@ -784,14 +858,14 @@ const sc = $('scrub');
 sc.addEventListener('pointerdown', () => scrubbing = true);
 sc.addEventListener('pointerup', () => scrubbing = false);
 sc.addEventListener('change', () => scrubbing = false);
-sc.addEventListener('input', () => { simT = +sc.value; camInit = true; updateUI(true); });
+sc.addEventListener('input', () => { simT = +sc.value; camInit = true; lastRc = -1; updateUI(true); });
 $('rows').addEventListener('click', e => {
   const li = e.target.closest('li'); if (!li) return;
   focus = D.cars.find(c => String(c.num) === li.dataset.n) || focus;
   if (camMode === 'libre') setCam('chase'); else if (camMode === 'auto') setCam('chase');
   camInit = true; updateUI(true);
 });
-let lastRows = '', gapMode = 0;
+let lastRows = '', gapMode = 0, marksFocus = null;
 const GAPM = ['Intervalo', 'Al líder', 'Vuelta'];
 function colTxt(s, i) {
   if (gapMode === 2 || !s.c.gap || !s.c.gap.length) return 'V' + s.lap;
@@ -808,8 +882,10 @@ function updateUI(force) {
   sc.disabled = !!D.live; $('play').disabled = !!D.live; $('spd').disabled = !!D.live;
   $('lapMini').textContent = 'V' + lap;
   if (!scrubbing) sc.value = Math.floor(simT);
-  const html = st.map((s, i) => `<li data-n="${s.c.num}" class="${s.c === focus ? 'on' : ''} ${s.out ? 'out' : ''}"><span class="p">${i + 1}</span><i class="bar" style="background:${s.c.color}"></i><span class="n">${s.c.code}</span><span class="l">${s.out ? 'sin datos' : colTxt(s, i)}</span></li>`).join('');
+  const html = st.map((s, i) => `<li data-n="${s.c.num}" class="${s.c === focus ? 'on' : ''} ${s.out ? 'out' : ''}"><span class="p">${i + 1}</span><i class="bar" style="background:${s.c.color}"></i><span class="n">${s.c.code}</span>${tyreDot(s.c, s.lap)}<span class="l">${s.out ? 'sin datos' : inPit(s.c) ? 'PIT' : colTxt(s, i)}</span></li>`).join('');
   if (html !== lastRows || force) { $('rows').innerHTML = html; lastRows = html; }
+  if (focus !== marksFocus || force) { marksFocus = focus; drawMarks(); }
+  replayRc();
   if (focus) {
     const f = $('focus'), pos = st.findIndex(s => s.c === focus) + 1;
     f.querySelector('.sw').style.background = focus.color;
@@ -824,8 +900,8 @@ function ensureTel(c) {
   if (!D.real || c.tel || c.telState === 'loading' || c.telState === 'err') return;
   c.telState = 'loading';
   const R = D.real;
-  api('car_data?session_key=' + R.k + '&driver_number=' + c.num + '&date>=' + isoQ(R.t0) + '&date<=' + isoQ(R.t1)).then(rows => {
-    const r = rows.map(q => ({ t: pd(q.date) - R.t0, s: q.speed || 0, th: q.throttle || 0, b: q.brake || 0, g: q.n_gear || 0, r: q.rpm || 0, d: q.drs || 0 })).filter(q => isFinite(q.t)).sort((a, b) => a.t - b.t);
+  api('car_data?session_key=' + R.k + '&driver_number=' + c.num + '&date>=' + isoQ(R.t0) + '&date<=' + isoQ(R.t1), true).then(rows => {
+    const r = rows.rows ? rows.rows.map(q => ({ t: q[0] - R.t0, s: q[1] || 0, th: q[2] || 0, b: q[3] || 0, g: q[4] || 0, r: q[5] || 0, d: q[6] || 0 })).sort((a, b) => a.t - b.t) : rows.map(q => ({ t: pd(q.date) - R.t0, s: q.speed || 0, th: q.throttle || 0, b: q.brake || 0, g: q.n_gear || 0, r: q.rpm || 0, d: q.drs || 0 })).filter(q => isFinite(q.t)).sort((a, b) => a.t - b.t);
     if (!r.length) { c.telState = 'err'; return; }
     c.tel = { t: Float64Array.from(r.map(q => q.t)), spd: Float32Array.from(r.map(q => q.s)), thr: Float32Array.from(r.map(q => q.th)), brk: Float32Array.from(r.map(q => q.b)), gear: Uint8Array.from(r.map(q => q.g)), rpm: Float32Array.from(r.map(q => q.r)), drs: Uint8Array.from(r.map(q => q.d)) };
     c.telState = 'ok';
@@ -868,7 +944,7 @@ $('btnSes').addEventListener('click', () => { $('sheet').hidden = false; });
 $('cancel').addEventListener('click', () => { $('sheet').hidden = true; });
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) $('sheet').hidden = true; });
 $('year').addEventListener('change', loadSessions);
-$('sess').addEventListener('change', () => { const s = sessions.find(q => String(q.session_key) === $('sess').value); if (s && !/Race|Sprint$/.test(s.session_name)) { $('lapA').value = 1; $('lapB').value = 8; } });
+$('sess').addEventListener('change', () => { const s = sessions.find(q => String(q.session_key) === $('sess').value); if (s) { $('lapA').value = 1; $('lapB').value = ''; } });
 async function loadSessions() {
   $('sess').innerHTML = '<option value="">Cargando sesiones…</option>'; $('msg').textContent = '';
   try {
@@ -893,14 +969,284 @@ $('form').addEventListener('submit', async e => {
   if (src === 'demo') { $('sheet').hidden = true; startDemo(); return; }
   const s = sessions.find(q => String(q.session_key) === $('sess').value);
   if (!s) { $('msg').textContent = 'Elige una sesión.'; return; }
-  let A = Math.max(1, +$('lapA').value || 1), B = Math.max(A, +$('lapB').value || A);
-  if (B - A > 24) { B = A + 24; $('lapB').value = B; }
+  let A = Math.max(1, +$('lapA').value || 1), B = $('lapB').value ? Math.max(A, +$('lapB').value) : 999;
   $('sheet').hidden = true; $('go').disabled = true;
   try { const data = await loadReal(s, A, B, progress); progress('Construyendo pista…', 1); await sleep(30); buildWorld(data); setCam('libre'); }
   catch (err) { $('sheet').hidden = false; $('msg').textContent = err.message; }
   finally { $('load').hidden = true; $('go').disabled = false; }
 });
 function startDemo() { progress('Simulando carrera…', .5); setTimeout(() => { buildWorld(makeDemo()); setCam('libre'); $('load').hidden = true; }, 30); }
+
+/* ---------- contexto de carrera ---------- */
+const TYRE = { SOFT: ['#ff3b30', 'S'], MEDIUM: ['#ffd60a', 'M'], HARD: ['#f2f2f2', 'H'], INTERMEDIATE: ['#34c759', 'I'], WET: ['#0a84ff', 'W'] };
+const esc = v => String(v ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+function stintAt(c, lap) { if (!c.stints || !c.stints.length) return null; return c.stints.find(q => lap >= (q.a || 1) && (q.b == null || lap <= q.b)) || null; }
+function tyreDot(c, lap) {
+  const st = stintAt(c, lap); if (!st) return '<span></span>';
+  const [col, l] = TYRE[st.c] || ['#8a8f98', '?'];
+  return `<i class="ty" style="background:${col}" title="${esc(st.c)}">${l}</i>`;
+}
+function inPit(c) { return !!(c.pits && c.pits.some(p => simT >= p.t - 2000 && simT <= p.t + Math.max(18, p.dur || 22) * 1000)); }
+function lapStartT(c, n) { const l = c.laps.find(q => q.n === n); return l ? l.t : NaN; }
+function leaderLapT(n) { let m = Infinity; for (const c of D.cars) { const t = lapStartT(c, n); if (t < m) m = t; } return m; }
+function seekTo(t) { if (!D || D.live) return; simT = Math.max(0, Math.min(D.duration, t)); camInit = true; lastRc = -1; updateUI(true); }
+function lapTimes(c) {
+  const out = [];
+  for (let i = 0; i < c.laps.length; i++) {
+    const L = c.laps[i], info = c.lapInfo && c.lapInfo[L.n];
+    let s = info && info.dur ? info.dur : (c.laps[i + 1] ? (c.laps[i + 1].t - L.t) / 1000 : null);
+    if (!s || s <= 0) continue;
+    const pit = !!(info && info.pitOut) || !!(c.pits && c.pits.some(p => p.lap === L.n || p.lap === L.n - 1 && info && info.pitOut));
+    out.push({ n: L.n, s, pit, sec: info ? info.s : null });
+  }
+  return out;
+}
+const fmtLap = s => s == null ? '–' : Math.floor(s / 60) + ':' + (s % 60).toFixed(3).padStart(6, '0');
+
+/* marcas en la línea de tiempo: safety car, VSC, bandera roja y paradas del piloto enfocado */
+function periods() {
+  const out = [], rc = D.rc || [];
+  const open = {};
+  const endAt = (k, t) => { if (open[k] != null) { out.push({ k, a: open[k], b: t }); open[k] = null; } };
+  for (const m of rc) {
+    const msg = m.msg.toUpperCase();
+    if (/VIRTUAL SAFETY CAR DEPLOYED/.test(msg)) open.vsc = open.vsc ?? m.t;
+    else if (/VIRTUAL SAFETY CAR ENDING|VSC ENDING/.test(msg)) endAt('vsc', m.t + 10000);
+    else if (/SAFETY CAR DEPLOYED/.test(msg)) open.sc = open.sc ?? m.t;
+    else if (/SAFETY CAR IN THIS LAP/.test(msg)) { const n = (m.lap || 0) + 1, t = leaderLapT(n); endAt('sc', isFinite(t) && t > m.t ? t : m.t + 90000); }
+    if (m.flag === 'RED') open.red = open.red ?? m.t;
+    else if (open.red != null && (m.flag === 'GREEN' || /RESUME|TRACK CLEAR/.test(msg))) endAt('red', m.t);
+  }
+  for (const k of Object.keys(open)) if (open[k] != null) out.push({ k, a: open[k], b: Math.min(D.duration, open[k] + 120000) });
+  return out;
+}
+function drawMarks() {
+  const el = $('marks'); if (!D || D.live) { el.innerHTML = ''; return; }
+  const W = v => (Math.max(0, Math.min(1, v / D.duration)) * 100).toFixed(3) + '%';
+  const col = { sc: '#ffd60a', vsc: '#ff9f0a', red: '#ff3b30' };
+  let h = periods().map(p => `<i style="left:${W(p.a)};width:calc(${W(p.b)} - ${W(p.a)});background:${col[p.k]}"></i>`).join('');
+  if (focus && focus.pits) h += focus.pits.map(p => `<i class="pit" style="left:${W(p.t)}"></i>`).join('');
+  el.innerHTML = h;
+}
+let lastRc = -1;
+function replayRc() {
+  if (!D || D.live || !D.rc || !playing || speed > 10) return;
+  let i = lastRc;
+  while (i + 1 < D.rc.length && D.rc[i + 1].t <= simT) i++;
+  if (i !== lastRc) {
+    const m = D.rc[i];
+    if (lastRc >= 0 && m && /FLAG|SAFETY|PENALTY|RED|INCIDENT|DRS/i.test(m.msg) && simT - m.t < 5000) showRC((m.lap ? 'V' + m.lap + ' · ' : '') + m.msg);
+    lastRc = i;
+  }
+}
+
+/* ---------- panel de análisis ---------- */
+let anaTab = 'ritmo', anaSel = null, anaSlow = true, rcFilter = 'todo';
+const tel2 = { a: null, b: null, lap: null, res: null, busy: false };
+$('btnAna').addEventListener('click', () => { const el = $('ana'); el.hidden = !el.hidden; document.body.classList.toggle('ana-open', !el.hidden); if (!el.hidden) renderAna(); });
+$('anaX').addEventListener('click', () => { $('ana').hidden = true; document.body.classList.remove('ana-open'); });
+$('ana').querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; anaTab = b.dataset.tab; $('ana').querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === b)); renderAna(); });
+const anaRO = new ResizeObserver(() => { if (!$('ana').hidden) renderAna(true); }); anaRO.observe($('anaBody'));
+function selCars() {
+  if (!anaSel) { const st = standings().filter(s => !s.out).slice(0, 3).map(s => s.c.num); anaSel = new Set(focus ? [focus.num, ...st] : st); }
+  return D.cars.filter(c => anaSel.has(c.num));
+}
+function chips() {
+  const order = standings().map(s => s.c);
+  return '<div class="chips">' + order.map(c => `<button type="button" data-sel="${c.num}" class="${anaSel.has(c.num) ? 'on' : ''}"><i style="background:${c.color}"></i>${esc(c.code)}</button>`).join('') + '</div>';
+}
+function dashFor(list) { const seen = {}; return list.map(c => { const d = seen[c.color] ? '5 4' : ''; seen[c.color] = 1; return d; }); }
+let anaW = 0;
+function renderAna(fromResize) {
+  const body = $('anaBody');
+  if (!D) { body.innerHTML = '<div class="empty">Carga una sesión primero.</div>'; return; }
+  const w = body.clientWidth - 28; if (fromResize && Math.abs(w - anaW) < 4) return; anaW = w;
+  if (D.live) { body.innerHTML = '<div class="empty">El análisis está disponible en repeticiones y en la carrera simulada.</div>'; return; }
+  selCars();
+  const f = { ritmo: anaRitmo, pos: anaPos, estr: anaEstr, tel: anaTel, carrera: anaCarrera }[anaTab];
+  body.innerHTML = f(Math.max(280, w));
+}
+$('anaBody').addEventListener('click', e => {
+  const s = e.target.closest('[data-sel]');
+  if (s) { const n = +s.dataset.sel; anaSel.has(n) ? anaSel.delete(n) : anaSel.add(n); renderAna(); return; }
+  const j = e.target.closest('[data-seek]');
+  if (j) { seekTo(+j.dataset.seek); if (innerWidth < 700) { $('ana').hidden = true; document.body.classList.remove('ana-open'); } return; }
+  const lapj = e.target.closest('[data-lap]');
+  if (lapj) { const n = +lapj.dataset.lap, c = D.cars.find(q => q.num === +lapj.dataset.car) || null, t = c ? lapStartT(c, n) : leaderLapT(n); if (isFinite(t)) { if (c) { focus = c; } seekTo(t); } return; }
+  const rf = e.target.closest('[data-rcf]');
+  if (rf) { rcFilter = rf.dataset.rcf; renderAna(); return; }
+  if (e.target.id === 'telGo') runTel();
+});
+$('anaBody').addEventListener('change', e => { if (e.target.id === 'slow') { anaSlow = e.target.checked; renderAna(); } });
+
+function axisY(y0, y1, H, pad, fmtY, W) {
+  let h = '';
+  for (let i = 0; i <= 4; i++) { const v = y0 + (y1 - y0) * i / 4, y = pad.t + (H - pad.t - pad.b) * (1 - i / 4); h += `<line class="ax" x1="${pad.l}" x2="${W - pad.r}" y1="${y}" y2="${y}"/><text x="${pad.l - 6}" y="${y + 4}" text-anchor="end">${fmtY(v)}</text>`; }
+  return h;
+}
+function axisLaps(maxLap, W, H, pad) {
+  const step = maxLap > 40 ? 10 : maxLap > 15 ? 5 : maxLap > 6 ? 2 : 1; let h = '';
+  for (let n = 1; n <= maxLap; n += n === 1 && step > 1 ? step - 1 : step) { const x = pad.l + (W - pad.l - pad.r) * (n - 1) / Math.max(1, maxLap - 1); h += `<text x="${x}" y="${H - 6}" text-anchor="middle">${n}</text>`; }
+  return h;
+}
+function curLapLine(maxLap, W, H, pad) {
+  const st = standings()[0]; if (!st) return '';
+  const x = pad.l + (W - pad.l - pad.r) * (Math.min(st.lap, maxLap) - 1) / Math.max(1, maxLap - 1);
+  return `<line class="cur" x1="${x}" x2="${x}" y1="${pad.t}" y2="${H - pad.b}"/>`;
+}
+
+function anaRitmo(W) {
+  const cars = selCars(), maxLap = D.maxLap || 1, H = Math.round(Math.min(360, W * .6)), pad = { l: 50, r: 12, t: 10, b: 24 };
+  const series = cars.map(c => { const lt = lapTimes(c); const best = Math.min(...lt.map(q => q.s)); return { c, lt: anaSlow ? lt.filter(q => !q.pit && q.s < best * 1.07) : lt }; });
+  const all = series.flatMap(s => s.lt.map(q => q.s));
+  let html = `<h4>Tiempo por vuelta</h4>${chips()}<label class="opt"><input type="checkbox" id="slow" ${anaSlow ? 'checked' : ''}> Ocultar vueltas lentas (boxes, safety car, primera vuelta)</label>`;
+  if (!all.length) return html + '<div class="empty">Elige al menos un piloto con vueltas completas.</div>';
+  let y0 = Math.min(...all), y1 = Math.max(...all); const m = (y1 - y0) * .08 || 1; y0 -= m; y1 += m;
+  const X = n => pad.l + (W - pad.l - pad.r) * (n - 1) / Math.max(1, maxLap - 1), Y = v => pad.t + (H - pad.t - pad.b) * (1 - (v - y0) / (y1 - y0));
+  const dash = dashFor(cars);
+  let svg = axisY(y0, y1, H, pad, v => fmtLap(v).replace(/\.\d+$/, m => m.slice(0, 2)), W) + axisLaps(maxLap, W, H, pad) + curLapLine(maxLap, W, H, pad);
+  series.forEach((s, i) => {
+    const pts = s.lt.map(q => X(q.n).toFixed(1) + ',' + Y(q.s).toFixed(1)).join(' ');
+    svg += `<polyline points="${pts}" fill="none" stroke="${s.c.color}" stroke-width="2" stroke-dasharray="${dash[i]}" stroke-linejoin="round"/>`;
+    svg += s.lt.map(q => `<circle cx="${X(q.n).toFixed(1)}" cy="${Y(q.s).toFixed(1)}" r="5" fill="${s.c.color}" fill-opacity="0" stroke="none" data-lap="${q.n}" data-car="${s.c.num}" style="cursor:pointer"><title>${esc(s.c.code)} · V${q.n} · ${fmtLap(q.s)}</title></circle>`).join('');
+  });
+  html += `<div class="fig"><svg viewBox="0 0 ${W} ${H}" height="${H}">${svg}</svg></div><p class="opt">Toca un punto para ir a esa vuelta.</p>`;
+  html += '<table><thead><tr><th>Piloto</th><th>Mejor</th><th>Vuelta</th><th>Media limpia</th><th>Última</th></tr></thead><tbody>' + series.map(s => {
+    const lt = lapTimes(s.c), clean = lt.filter(q => !q.pit), best = clean.reduce((m, q) => !m || q.s < m.s ? q : m, null);
+    const bb = best ? best.s : 0, cl = clean.filter(q => q.s < bb * 1.07), avg = cl.length ? cl.reduce((a, q) => a + q.s, 0) / cl.length : null;
+    const now = lt.filter(q => isFinite(lapStartT(s.c, q.n + 1)) && lapStartT(s.c, q.n + 1) <= simT).pop();
+    return `<tr><td><b style="color:${s.c.color}">▍</b>${esc(s.c.code)}</td><td>${fmtLap(best && best.s)}</td><td>${best ? best.n : '–'}</td><td>${fmtLap(avg)}</td><td>${fmtLap(now && now.s)}</td></tr>`;
+  }).join('') + '</tbody></table>';
+  return html;
+}
+
+function anaPos(W) {
+  const maxLap = D.maxLap || 1, N = D.cars.length, H = Math.round(Math.max(300, N * 18)), pad = { l: 28, r: 46, t: 8, b: 24 };
+  const X = n => pad.l + (W - pad.l - pad.r) * (n - 1) / Math.max(1, maxLap - 1), Y = p => pad.t + (H - pad.t - pad.b) * (p - 1) / Math.max(1, N - 1);
+  const sel = new Set(selCars().map(c => c.num));
+  let svg = axisLaps(maxLap, W, H, pad) + curLapLine(maxLap, W, H, pad);
+  for (let p = 1; p <= N; p++) svg += `<text x="${pad.l - 8}" y="${Y(p) + 4}" text-anchor="end">${p}</text>`;
+  const lines = D.cars.map(c => {
+    const pts = [];
+    for (const L of c.laps) { const p = latest(c.pos, L.t + 1500, 'p'); if (p) pts.push([L.n, p]); }
+    return { c, pts };
+  }).sort((a, b) => sel.has(a.c.num) - sel.has(b.c.num));
+  for (const { c, pts } of lines) {
+    if (!pts.length) continue;
+    const on = sel.has(c.num), last = pts[pts.length - 1];
+    svg += `<polyline points="${pts.map(q => X(q[0]).toFixed(1) + ',' + Y(q[1]).toFixed(1)).join(' ')}" fill="none" stroke="${c.color}" stroke-width="${on ? 3 : 1.5}" stroke-opacity="${on ? 1 : .28}" stroke-linejoin="round"/>`;
+    svg += `<text x="${X(last[0]) + 6}" y="${Y(last[1]) + 4}" style="fill:${on ? c.color : 'var(--dim)'};font-weight:${on ? 700 : 400}">${esc(c.code)}</text>`;
+  }
+  let gain = D.cars.map(c => { const a = c.pos.length ? c.pos[0].p : null, b = latest(c.pos, D.duration, 'p'); return { c, a, b, d: a && b ? a - b : 0 }; }).filter(q => q.a && q.b).sort((x, y) => y.d - x.d);
+  return `<h4>Evolución de posiciones</h4>${chips()}<div class="fig"><svg viewBox="0 0 ${W} ${H}" height="${H}">${svg}</svg></div>` +
+    (gain.length ? '<h4>Ganadas y perdidas</h4><table><thead><tr><th>Piloto</th><th>Inicio</th><th>Final</th><th>Cambio</th></tr></thead><tbody>' + gain.map(q => `<tr><td><b style="color:${q.c.color}">▍</b>${esc(q.c.code)}</td><td>${q.a}</td><td>${q.b}</td><td style="color:${q.d > 0 ? '#38d36b' : q.d < 0 ? '#ff6b5e' : 'inherit'}">${q.d > 0 ? '+' : ''}${q.d}</td></tr>`).join('') + '</tbody></table>' : '');
+}
+
+function anaEstr(W) {
+  const cars = standings().map(s => s.c).filter(c => c.stints && c.stints.length);
+  if (!cars.length) return '<div class="empty">La estrategia de neumáticos está disponible en sesiones reales de OpenF1.</div>';
+  const maxLap = D.maxLap || 1, rowH = 22, pad = { l: 44, r: 10, t: 4, b: 22 }, H = pad.t + pad.b + cars.length * rowH;
+  const X = n => pad.l + (W - pad.l - pad.r) * (n - 1) / Math.max(1, maxLap);
+  let svg = axisLaps(maxLap, W, H, pad) + curLapLine(maxLap, W, H, pad);
+  cars.forEach((c, i) => {
+    const y = pad.t + i * rowH;
+    svg += `<text x="${pad.l - 6}" y="${y + 15}" text-anchor="end" style="fill:${c.color};font-weight:700">${esc(c.code)}</text>`;
+    for (const st of c.stints) {
+      const a = st.a || 1, b = st.b || maxLap, [col, l] = TYRE[st.c] || ['#8a8f98', '?'], x0 = X(a), x1 = X(b + 1), wd = Math.max(2, x1 - x0 - 2);
+      svg += `<rect x="${x0.toFixed(1)}" y="${y + 3}" width="${wd.toFixed(1)}" height="${rowH - 7}" rx="4" fill="${col}" fill-opacity=".9" data-lap="${a}" data-car="${c.num}" style="cursor:pointer"><title>${esc(c.code)} · ${esc(st.c)} · V${a}–${b}${st.age ? ' · usado ' + st.age + ' v.' : ''}</title></rect>`;
+      if (wd > 26) svg += `<text x="${(x0 + wd / 2).toFixed(1)}" y="${y + 15}" text-anchor="middle" style="fill:#111;font-weight:700;pointer-events:none">${l}${b - a + 1}</text>`;
+    }
+  });
+  const legend = '<div class="legend">' + Object.entries(TYRE).map(([k, [c]]) => `<span><i style="background:${c}"></i>${{ SOFT: 'Blando', MEDIUM: 'Medio', HARD: 'Duro', INTERMEDIATE: 'Intermedio', WET: 'Lluvia' }[k]}</span>`).join('') + '</div>';
+  const pitRows = D.cars.flatMap(c => (c.pits || []).map(p => ({ c, ...p }))).sort((a, b) => a.t - b.t);
+  return `<h4>Estrategia de neumáticos</h4>${legend}<div class="fig"><svg viewBox="0 0 ${W} ${H}" height="${H}">${svg}</svg></div><p class="opt">El número es la cantidad de vueltas del stint. Toca uno para ir a su inicio.</p>` +
+    (pitRows.length ? '<h4>Paradas en boxes</h4><table><thead><tr><th>Piloto</th><th>Vuelta</th><th>Pit lane</th><th>Parada</th><th></th></tr></thead><tbody>' +
+      pitRows.map(p => `<tr><td><b style="color:${p.c.color}">▍</b>${esc(p.c.code)}</td><td>${p.lap ?? '–'}</td><td>${p.dur ? (+p.dur).toFixed(1) + ' s' : '–'}</td><td>${p.stop ? (+p.stop).toFixed(1) + ' s' : '–'}</td><td><button class="go" data-seek="${p.t - 4000}">Ver</button></td></tr>`).join('') + '</tbody></table>' : '');
+}
+
+/* comparación de telemetría por vuelta */
+async function lapTel(c, n) {
+  c.lapTel = c.lapTel || {};
+  if (c.lapTel[n]) return c.lapTel[n];
+  const a = lapStartT(c, n), info = c.lapInfo && c.lapInfo[n], next = lapStartT(c, n + 1);
+  const b = info && info.dur ? a + info.dur * 1000 : next;
+  if (!isFinite(a) || !isFinite(b)) throw new Error(c.code + ' no tiene la vuelta ' + n + ' completa.');
+  let rows;
+  if (D.real) {
+    const R = D.real, res = await api('car_data?session_key=' + R.k + '&driver_number=' + c.num + '&date>=' + isoQ(R.t0 + a - 300) + '&date<=' + isoQ(R.t0 + b + 300), true);
+    rows = res.rows ? res.rows.map(q => ({ t: q[0] - R.t0, s: q[1] || 0, th: q[2] || 0, br: q[3] || 0, g: q[4] || 0 })) : res.map(q => ({ t: pd(q.date) - R.t0, s: q.speed || 0, th: q.throttle || 0, br: q.brake || 0, g: q.n_gear || 0 }));
+  } else if (c.tel) {
+    rows = []; for (let i = 0; i < c.tel.t.length; i++) rows.push({ t: c.tel.t[i], s: c.tel.spd[i], th: c.tel.thr[i], br: c.tel.brk[i], g: c.tel.gear[i] });
+  } else throw new Error('Sin telemetría para ' + c.code + '.');
+  rows = rows.filter(q => q.t >= a && q.t <= b).sort((x, y) => x.t - y.t);
+  if (rows.length < 10) throw new Error('OpenF1 no tiene telemetría de ' + c.code + ' en la vuelta ' + n + '.');
+  let d = 0; const out = [{ d: 0, t: 0, s: rows[0].s, th: rows[0].th, br: rows[0].br, g: rows[0].g }];
+  for (let i = 1; i < rows.length; i++) { const dt = (rows[i].t - rows[i - 1].t) / 1000; d += (rows[i].s + rows[i - 1].s) / 2 / 3.6 * dt; out.push({ d, t: (rows[i].t - a) / 1000, s: rows[i].s, th: rows[i].th, br: rows[i].br, g: rows[i].g }); }
+  const lt = info && info.dur ? info.dur : (b - a) / 1000;
+  return (c.lapTel[n] = { pts: out, len: d, lt });
+}
+async function runTel() {
+  tel2.a = +$('telA').value; tel2.b = +$('telB').value; tel2.lap = +$('telLap').value; tel2.lapB = +$('telLapB').value || tel2.lap;
+  const A = D.cars.find(c => c.num === tel2.a), B = D.cars.find(c => c.num === tel2.b);
+  tel2.busy = true; tel2.err = ''; tel2.res = null; renderAna();
+  try { tel2.res = [await lapTel(A, tel2.lap), await lapTel(B, tel2.lapB)]; }
+  catch (e) { tel2.err = e.message; }
+  tel2.busy = false; renderAna();
+}
+function anaTel(W) {
+  const order = standings().map(s => s.c);
+  if (tel2.a == null) { tel2.a = (focus || order[0]).num; tel2.b = (order.find(c => c.num !== tel2.a) || order[0]).num; }
+  if (tel2.lap == null) { const lt = lapTimes(D.cars.find(c => c.num === tel2.a)).filter(q => !q.pit); const best = lt.reduce((m, q) => !m || q.s < m.s ? q : m, null); tel2.lap = best ? best.n : 2; tel2.lapB = tel2.lap; }
+  const opts = sel => order.map(c => `<option value="${c.num}" ${c.num === sel ? 'selected' : ''}>${esc(c.code)}</option>`).join('');
+  let html = `<h4>Comparar telemetría en una vuelta</h4><div class="row">
+    <label>Piloto A<select id="telA">${opts(tel2.a)}</select></label><label>Vuelta<input id="telLap" type="number" min="1" max="${D.maxLap}" value="${tel2.lap}" inputmode="numeric"></label>
+    <label>Piloto B<select id="telB">${opts(tel2.b)}</select></label><label>Vuelta<input id="telLapB" type="number" min="1" max="${D.maxLap}" value="${tel2.lapB || tel2.lap}" inputmode="numeric"></label>
+    <button type="button" class="btn pri" id="telGo">${tel2.busy ? 'Cargando…' : 'Comparar'}</button></div>`;
+  if (tel2.err) return html + `<div class="empty">${esc(tel2.err)}</div>`;
+  if (!tel2.res) return html + '<div class="empty">Elige dos pilotos y una vuelta. Por defecto sale la mejor vuelta del piloto A.</div>';
+  const [ra, rb] = tel2.res, A = D.cars.find(c => c.num === tel2.a), B = D.cars.find(c => c.num === tel2.b);
+  const colB = A.color === B.color ? '#ffffff' : B.color, len = Math.max(ra.len, rb.len), pad = { l: 40, r: 10, t: 8, b: 20 };
+  const X = d => pad.l + (W - pad.l - pad.r) * d / len;
+  const chart = (H, key, y0, y1, fmtY, title) => {
+    const Y = v => pad.t + (H - pad.t - pad.b) * (1 - (v - y0) / (y1 - y0));
+    const line = (r, col) => `<polyline points="${r.pts.map(q => X(q.d).toFixed(1) + ',' + Y(q[key]).toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round"/>`;
+    return `<h4>${title}</h4><div class="fig"><svg viewBox="0 0 ${W} ${H}" height="${H}">${axisY(y0, y1, H, pad, fmtY, W)}${line(ra, A.color)}${line(rb, colB)}</svg></div>`;
+  };
+  // delta de tiempo de B respecto de A a lo largo de la vuelta
+  const tAt = (r, d) => { const p = r.pts; let lo = 0, hi = p.length - 1; while (lo < hi - 1) { const m = (lo + hi) >> 1; if (p[m].d <= d) lo = m; else hi = m; } const u = (d - p[lo].d) / Math.max(1e-6, p[hi].d - p[lo].d); return p[lo].t + (p[hi].t - p[lo].t) * Math.max(0, Math.min(1, u)); };
+  const N = 200, delta = []; const L2 = Math.min(ra.len, rb.len);
+  for (let i = 0; i <= N; i++) { const d = L2 * i / N; delta.push({ d, v: tAt(rb, d) - tAt(ra, d) }); }
+  const dm = Math.max(.2, ...delta.map(q => Math.abs(q.v))), H3 = 120, Y3 = v => pad.t + (H3 - pad.t - pad.b) * (1 - (v + dm) / (2 * dm));
+  const deltaSvg = `<line class="ax" x1="${pad.l}" x2="${W - pad.r}" y1="${Y3(0)}" y2="${Y3(0)}"/><text x="${pad.l - 6}" y="${Y3(dm) + 8}" text-anchor="end">+${dm.toFixed(1)}</text><text x="${pad.l - 6}" y="${Y3(-dm)}" text-anchor="end">−${dm.toFixed(1)}</text>` +
+    `<polyline points="${delta.map(q => X(q.d).toFixed(1) + ',' + Y3(q.v).toFixed(1)).join(' ')}" fill="none" stroke="${colB}" stroke-width="2"/>`;
+  const vmax = r => Math.max(...r.pts.map(q => q.s)), vmin = r => Math.min(...r.pts.map(q => q.s));
+  html += `<div class="legend"><span><i style="background:${A.color}"></i>${esc(A.code)} · V${tel2.lap}</span><span><i style="background:${colB}"></i>${esc(B.code)} · V${tel2.lapB}</span></div>
+  <div class="kpis"><div><small>Tiempo ${esc(A.code)}</small><b>${fmtLap(ra.lt)}</b></div><div><small>Tiempo ${esc(B.code)}</small><b>${fmtLap(rb.lt)}</b></div><div><small>Diferencia</small><b>${(rb.lt - ra.lt >= 0 ? '+' : '') + (rb.lt - ra.lt).toFixed(3)} s</b></div><div><small>Punta (A / B)</small><b>${Math.round(vmax(ra))} / ${Math.round(vmax(rb))}</b></div><div><small>Mínima (A / B)</small><b>${Math.round(vmin(ra))} / ${Math.round(vmin(rb))}</b></div></div>`;
+  html += chart(Math.round(Math.min(260, W * .45)), 's', 50, 360, v => Math.round(v), 'Velocidad (km/h) por distancia');
+  html += `<h4>Diferencia acumulada de ${esc(B.code)} frente a ${esc(A.code)} (s; arriba = ${esc(B.code)} más lento)</h4><div class="fig"><svg viewBox="0 0 ${W} ${H3}" height="${H3}">${deltaSvg}</svg></div>`;
+  html += chart(110, 'th', 0, 100, v => Math.round(v) + '%', 'Acelerador');
+  html += chart(90, 'br', 0, 100, v => (v > 50 ? 'sí' : ''), 'Freno');
+  html += chart(110, 'g', 1, 8, v => Math.round(v), 'Marcha');
+  return html;
+}
+
+function anaCarrera(W) {
+  const rc = D.rc || [];
+  let html = '';
+  if (D.wx && D.wx.length) {
+    const air = D.wx.map(w => w.air).filter(isFinite), trk = D.wx.map(w => w.track).filter(isFinite), rain = D.wx.some(w => w.rain);
+    const now = latestObj(D.wx, simT) || D.wx[0];
+    html += `<h4>Clima</h4><div class="kpis"><div><small>Aire ahora</small><b>${now.air ?? '–'} °C</b></div><div><small>Pista ahora</small><b>${now.track ?? '–'} °C</b></div><div><small>Pista mín / máx</small><b>${Math.min(...trk)} / ${Math.max(...trk)} °C</b></div><div><small>Lluvia</small><b>${rain ? 'Sí' : 'No'}</b></div></div>`;
+  }
+  const P = periods();
+  if (P.length) html += '<h4>Neutralizaciones</h4><table><thead><tr><th>Tipo</th><th>Desde</th><th>Duración</th><th></th></tr></thead><tbody>' + P.map(p => `<tr><td>${{ sc: 'Safety car', vsc: 'Safety car virtual', red: 'Bandera roja' }[p.k]}</td><td>${fmt(p.a)}</td><td>${fmt(p.b - p.a)}</td><td><button class="go" data-seek="${p.a - 3000}">Ver</button></td></tr>`).join('') + '</tbody></table>';
+  if (!rc.length) return html + '<div class="empty">Los mensajes de dirección de carrera están disponibles en sesiones reales de OpenF1.</div>';
+  const F = { todo: () => true, banderas: m => /FLAG/.test(m.cat.toUpperCase()) || m.flag, sc: m => /SAFETY|VSC/i.test(m.msg), sanciones: m => /PENALTY|INVESTIGATION|REPRIMAND|NOTED|DELETED/i.test(m.msg) };
+  const list = rc.filter(F[rcFilter] || F.todo);
+  html += `<h4>Dirección de carrera</h4><div class="chips">${[['todo', 'Todo'], ['banderas', 'Banderas'], ['sc', 'Safety car'], ['sanciones', 'Sanciones']].map(([k, l]) => `<button type="button" data-rcf="${k}" class="${rcFilter === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  html += '<ul class="rcl">' + list.map(m => `<li><b>${m.lap ? 'V' + m.lap : fmt(m.t)}</b><span>${esc(m.msg)}</span><button data-seek="${m.t - 3000}">Ver</button></li>`).join('') + '</ul>';
+  return html;
+}
 
 /* ---------- en vivo ---------- */
 let LV = null;

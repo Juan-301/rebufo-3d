@@ -1,37 +1,83 @@
 # Rebufo 3D
 
-Repeticiones 3D de sesiones de Fórmula 1 en el navegador, con datos reales de [OpenF1](https://openf1.org) (2023 en adelante) o una carrera simulada.
+Repeticiones 3D y análisis de sesiones de Fórmula 1 en el navegador, con datos reales de [OpenF1](https://openf1.org) (2023 en adelante). El objetivo final es verlas en vivo; hoy el modo principal es la repetición.
+
+App: https://rebufo-beta.vercel.app
+
+## Modos
+
+| Modo | Estado | Datos |
+|---|---|---|
+| Simulada | Estable | Carrera inventada, generada en el navegador |
+| Repetición | Estable | OpenF1, gratis, cualquier sesión terminada desde 2023 |
+| En vivo | Beta | Feed de tiempos de F1 a través del relay propio (`relay/`) |
+
+OpenF1 bloquea su acceso gratis, incluidas las sesiones pasadas, desde 30 minutos antes hasta 30 minutos después de cada sesión en vivo. En ese rato la app lo avisa.
 
 ## Qué hace
 
-- Pista 3D construida con las posiciones reales de los coches, carril de boxes y números de curva.
-- Torre de tiempos con intervalo, diferencia con el líder o vuelta.
-- Cámaras: pista, órbita, persecución, T-cam, helicóptero y director automático.
-- Telemetría del coche que sigues: velocidad, marcha, acelerador, freno, RPM y DRS.
+**Repetición 3D**
+- Pista construida con las posiciones reales (promedio de varias vueltas), carril de boxes y números de curva.
+- Seis cámaras: pista, órbita, persecución, T-cam, helicóptero y director automático.
+- Torre con intervalo, diferencia con el líder o vuelta, neumático actual y aviso de PIT.
+- Telemetría del coche enfocado: velocidad, marcha, acelerador, freno, RPM y DRS.
+- Línea de tiempo con safety car, safety car virtual, bandera roja y las paradas del piloto enfocado.
+- Mensajes de dirección de carrera mientras se reproduce.
 - Ambientes de día, atardecer, noche y lluvia.
 
-## Uso
+**Panel de análisis**
+- Ritmo: tiempo por vuelta de los pilotos elegidos, con mejor vuelta, media limpia y última.
+- Posiciones: evolución vuelta a vuelta y posiciones ganadas o perdidas.
+- Estrategia: stints por compuesto y tabla de paradas en boxes.
+- Telemetría: dos pilotos (o dos vueltas) comparados por distancia: velocidad, diferencia acumulada, acelerador, freno y marcha.
+- Carrera: clima, neutralizaciones y mensajes de dirección de carrera filtrables.
 
-Es un solo archivo estático (`index.html`) con Three.js r128 cargado desde cdnjs. Para probarlo en local, ábrelo en el navegador o sírvelo con cualquier servidor estático:
+Tocar un punto, un stint o un mensaje lleva la repetición a ese momento.
 
-```bash
-npx serve .
+## Arquitectura
+
+```
+index.html          App completa (Three.js r128 desde cdnjs, sin build)
+api/openf1.js       Proxy de OpenF1 en Vercel: evita CORS, reintenta errores 5xx,
+                    compacta location/car_data (c=1) y cachea en el CDN
+api/circuit.js      Proxy de MultiViewer para el trazado y los números de curva
+relay/server.js     Relay del feed en vivo de F1 (Node + ws), para Render u otro host
+render.yaml         Blueprint de Render para el relay
 ```
 
-## Despliegue
+Todas las fuentes llenan el mismo modelo de datos, así que la escena 3D, la torre y el HUD no saben de dónde viene cada coche:
 
-Importa el repositorio en Vercel como proyecto sin framework: no necesita build ni configuración.
+```
+D = {
+  title, track, corners, pit, maxLap, duration,
+  cars: [{ num, code, team, color,
+           t[], x[], y[], z[],        // recorrido (ms desde el inicio, metros)
+           laps[{n,t}], pos[{t,p}], gap[{t,g,i}],
+           tel{t[],spd[],thr[],brk[],gear[],rpm[],drs[]},
+           lapInfo, stints, pits }],
+  rc[], wx[],                          // dirección de carrera y clima
+  real | live | isDemo                 // de dónde vienen los datos
+}
+```
 
-## Modo en vivo (relay)
+- `makeDemo()` genera `D` simulando la carrera.
+- `loadReal()` lo arma desde OpenF1 (unas 28 peticiones para una carrera completa).
+- `startLive()` lo va llenando con lo que manda el relay; los arreglos crecen en tiempo real.
 
-La carpeta `relay/` tiene un servidor Node que se conecta al feed de tiempos en vivo de F1 (SignalR Core, con respaldo al SignalR clásico), descomprime los temas `Position.z` y `CarData.z`, y reenvía posiciones, telemetría, tiempos y mensajes de dirección de carrera a la app por WebSocket.
+## Hoja de ruta hacia el en vivo
 
-Despliegue en Render: **New → Blueprint**, elige este repositorio y Render lee `render.yaml` (plan gratis, carpeta `relay`). En la app, ve a **Sesión → En vivo** y pega la dirección del servicio (`wss://<nombre>.onrender.com`).
+1. Desplegar el relay: en Render, **New → Blueprint** con este repo (plan gratis, carpeta `relay`).
+2. Probarlo en una sesión real y confirmar si el feed de F1 entrega `Position.z` y `CarData.z` sin cuenta de F1 TV. Si exige autenticación, agregar el token como variable de entorno del relay.
+3. Llevar el panel de análisis al modo en vivo, con los arreglos que va llenando `startLive()`.
+4. Guardar cada sesión que llegue por el relay, para repetirla aunque OpenF1 esté bloqueado.
 
-En el plan gratis de Render el servicio se duerme tras 15 minutos sin tráfico; abrir su dirección en el navegador lo despierta en menos de un minuto.
+## Desarrollo local
 
-Para probarlo en local: `cd relay && npm install && npm start` (puerto 8080).
+```bash
+npx serve .                          # la app; sin proxy, llama directo a OpenF1
+cd relay && npm install && npm start # el relay, en ws://localhost:8080
+```
 
 ## Aviso
 
-Proyecto de fans no oficial, sin relación con Formula 1 ni con la FIA. Los datos vienen de OpenF1 y MultiViewer.
+Proyecto personal de fans, no oficial, sin relación con Formula 1 ni con la FIA. El feed en vivo no es una API pública y puede cambiar o cerrarse en cualquier momento.
