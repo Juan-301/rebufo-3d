@@ -1057,8 +1057,8 @@ async function fetchOSM(lat, lon) {
   return compactOSM(await r.json());
 }
 function osmQuery(lat, lon) {
-  const a = (r) => `(around:${r},${lat},${lon})`;
-  return `[out:json][timeout:50];(way["highway"="raceway"]${a(3200)};way["building"]${a(2200)};way["leisure"~"stadium|grandstand"]${a(2600)};way["natural"="water"]${a(2600)};way["natural"="wood"]${a(2600)};way["landuse"="forest"]${a(2600)};);out geom;`;
+  const dl = 0.027, dn = 0.027 / Math.cos(lat * Math.PI / 180), bb = `(${lat - dl},${lon - dn},${lat + dl},${lon + dn})`;
+  return `[out:json][timeout:25];(way["highway"="raceway"]${bb};way["building"]${bb};way["leisure"~"stadium|grandstand"]${bb};way["natural"="water"]${bb};way["natural"="wood"]${bb};way["landuse"="forest"]${bb};);out geom;`;
 }
 function compactOSM(j) {
   const out = [];

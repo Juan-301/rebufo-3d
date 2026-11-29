@@ -2,9 +2,19 @@
 // Uso: /api/osm?lat=<lat>&lon=<lon>. Devuelve {ways: [[tipo, [[lat,lon],...], altura?], ...]} y se cachea 30 días.
 const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
 
-function query(lat, lon) {
-  const a = r => `(around:${r},${lat},${lon})`;
-  return `[out:json][timeout:50];(way["highway"="raceway"]${a(3200)};way["building"]${a(2200)};way["leisure"~"stadium|grandstand"]${a(2600)};way["natural"="water"]${a(2600)};way["natural"="wood"]${a(2600)};way["landuse"="forest"]${a(2600)};);out geom;`;
+function query(lat, lon, ping) {
+  const dl = 0.027, dn = 0.027 / Math.cos(lat * Math.PI / 180);
+  const bb = `(${(lat - dl).toFixed(4)},${(lon - dn).toFixed(4)},${(+lat + dl).toFixed(4)},${(+lon + dn).toFixed(4)})`;
+  if (ping) return `[out:json][timeout:10];way["highway"="raceway"]${bb};out ids;`;
+  return `[out:json][timeout:25];(way["highway"="raceway"]${bb};way["building"]${bb};way["leisure"~"stadium|grandstand"]${bb};way["natural"="water"]${bb};way["natural"="wood"]${bb};way["landuse"="forest"]${bb};);out geom;`;
+}
+async function ask(url, body, ms) {
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(url, { method: 'POST', body, signal: ctl.signal, headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'rebufo-3d (+https://rebufo-beta.vercel.app)' } });
+    if (!r.ok) throw new Error(url + ' ' + r.status);
+    return await r.json();
+  } finally { clearTimeout(to); }
 }
 function compact(j) {
   const out = [];
@@ -30,18 +40,16 @@ export default async function handler(req, res) {
     res.status(400).json({ error: 'lat y lon inválidos' });
     return;
   }
-  const body = 'data=' + encodeURIComponent(query(lat.toFixed(4), lon.toFixed(4)));
-  let last = '';
-  for (const url of SERVERS) {
-    try {
-      const r = await fetch(url, { method: 'POST', body, headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'rebufo-3d (+https://rebufo-beta.vercel.app)' } });
-      if (!r.ok) { last = url + ' ' + r.status; continue; }
-      const data = compact(await r.json());
-      res.setHeader('cache-control', 's-maxage=2592000, stale-while-revalidate=2592000');
-      res.status(200).json(data);
-      return;
-    } catch (e) { last = url + ' ' + (e && e.message); }
+  const ping = req.query.ping === '1';
+  const body = 'data=' + encodeURIComponent(query(lat, lon, ping));
+  try {
+    // se consulta a todos los servidores a la vez y gana el primero que responda bien
+    const j = await Promise.any(SERVERS.map(u => ask(u, body, 50000)));
+    res.setHeader('cache-control', ping ? 'no-store' : 's-maxage=2592000, stale-while-revalidate=2592000');
+    res.status(200).json(ping ? { ok: true, n: (j.elements || []).length } : compact(j));
+  } catch (e) {
+    const detail = e && e.errors ? e.errors.map(x => String(x && x.message || x)).join(' | ') : String(e && e.message || e);
+    res.setHeader('cache-control', 'no-store');
+    res.status(502).json({ error: 'Overpass no respondió', detail: detail.slice(0, 400) });
   }
-  res.setHeader('cache-control', 'no-store');
-  res.status(502).json({ error: 'Overpass no respondió', detail: last });
 }
