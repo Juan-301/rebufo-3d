@@ -150,7 +150,7 @@ body.ana-open #cams,body.ana-open #hud{display:none}
 .note{font-size:12px;color:var(--dim)}
 @media(max-width:420px){.brand span{display:none}}
 @media(max-width:700px){
- #tower{width:104px;top:calc(env(safe-area-inset-top) + 60px);max-height:min(46%,330px);padding:4px}
+ #tower{width:120px;top:calc(env(safe-area-inset-top) + 60px);max-height:min(46%,330px);padding:4px}
  #tower .full{display:none}#tower .short{display:inline}
  #rows li{grid-template-columns:18px 3px 1fr 16px;gap:5px;padding:2px 4px;font-size:13px}
  #rows .l{display:none}
@@ -662,7 +662,7 @@ function buildWorld(data) {
   for (const p of tr.P) { minY = Math.min(minY, p.y); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
   trackSize = Math.max(x1 - x0, z1 - z0, 300);
   ground = new THREE.Mesh(new THREE.PlaneGeometry(trackSize * 14, trackSize * 14), new THREE.MeshStandardMaterial({ color: 0x3b5634, roughness: 1 }));
-  ground.rotation.x = -Math.PI / 2; ground.position.set((x0 + x1) / 2, minY - .4, (z0 + z1) / 2); ground.receiveShadow = true; world.add(ground);
+  ground.rotation.x = -Math.PI / 2; ground.position.set((x0 + x1) / 2, minY - .8, (z0 + z1) / 2); ground.receiveShadow = true; world.add(ground);
   const runMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
   asphaltMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, metalness: 0, side: THREE.DoubleSide });
   lineMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, side: THREE.DoubleSide, emissive: 0x000000 });
@@ -1028,6 +1028,7 @@ function applyLayers() {
   if (u.env) u.env.visible = layers.env;
   if (u.osm) u.osm.visible = layers.env && layers.map;
   if (u.sat) u.sat.visible = layers.map;
+  if (ground) ground.visible = !(u.sat && layers.map);
   if (u.runoff) u.runoff.forEach(m => m.visible = !(layers.map && u.sat));
   if (u.venue) u.venue.visible = layers.env && !(layers.map && u.osmBuildings);
   for (const s of cornerSprites) s.visible = layers.labels;
@@ -1122,13 +1123,14 @@ function alignTrack(trackPts, osmPts) {
 }
 
 function pointIn(ring, x, z) { let ins = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) ins = !ins; } return ins; }
-const BLD = ['#c8c2b8', '#bdb6aa', '#d2cdc4', '#b4b9bf', '#c9c3bb'];
+const BLD = ['#a39d94', '#9a938a', '#ada79e', '#92979d', '#a6a098'];
 
 async function addOSM(data, tr, prof, minY) {
   const info = data.circuit; if (!info) return;
   const geo = geoFor(info); if (!geo) return;
   let osm;
-  try { osm = await fetchOSM(geo.lat, geo.lon); } catch (e) { console.warn('OSM no disponible', e); return; }
+  for (let a = 0; a < 3 && !osm; a++) { try { osm = await fetchOSM(geo.lat, geo.lon); } catch (e) { console.warn('OSM no disponible (intento ' + (a + 1) + ')', e); await sleep(4000); } }
+  if (!osm) return;
   if (D !== data) return;
   const P = projector(geo.lat, geo.lon), race = osm.ways.filter(w => w[0] === 'race');
   if (!race.length) return;
@@ -1161,9 +1163,9 @@ async function addOSM(data, tr, prof, minY) {
         if (nb++ > 5000) continue;
         const hh = h || (k === 'stand' ? 14 : 8 + (Math.abs(Math.round(cx * 7 + cz * 3)) % 5));
         B.poly(ring, y, hh, k === 'stand' ? '#8f9aa6' : BLD[Math.abs(Math.round(cx + cz)) % BLD.length], k === 'stand' ? SEATS[Math.abs(Math.round(cx)) % SEATS.length] : '#9b958c');
-      } else if (k === 'water') F.flat(ring, y + .05, '#2f6f9f');
+      } else if (k === 'water') F.flat(ring, y + .1, '#2f6f9f');
       else if (k === 'wood') {
-        F.flat(ring, y + .04, '#2f4a2a');
+        F.flat(ring, y + .08, '#2f4a2a');
         let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const p of ring) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
         const want = Math.min(600, (x1 - x0) * (z1 - z0) / 180);
         for (let t = 0; t < want * 2 && trees.length < 5000; t++) { const x = x0 + Math.random() * (x1 - x0), z = z0 + Math.random() * (z1 - z0); if (pointIn(ring, x, z)) { const rr = near(x, z); if (rr.i < 0 || rr.d > 18) trees.push([x, y, z, 6 + Math.random() * 7]); } }
@@ -1214,12 +1216,13 @@ async function addSatellite(data, geo, P, tf, minY) {
   tex.anisotropy = 8;
   // esquinas del mosaico en el mundo
   const corner = (tx, ty) => tf.toWorld(P([t2lat(ty, z), t2lon(tx, z)]));
-  const nw = corner(X0, Y0), ne = corner(X1 + 1, Y0), se = corner(X1 + 1, Y1 + 1), sw = corner(X0, Y1 + 1), y = minY - .3;
+  const nw = corner(X0, Y0), ne = corner(X1 + 1, Y0), se = corner(X1 + 1, Y1 + 1), sw = corner(X0, Y1 + 1), y = minY - .35;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute([nw.x, y, nw.z, ne.x, y, ne.z, se.x, y, se.z, sw.x, y, sw.z], 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2));
   g.setIndex([0, 2, 1, 0, 3, 2]); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, roughness: 1, side: THREE.DoubleSide }));
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
+  if (ground) ground.visible = false;
   m.receiveShadow = true; world.add(m); world.userData.sat = m;
 }
 
@@ -1365,7 +1368,7 @@ async function loadSessions() {
     const all = await api('sessions?year=' + $('year').value);
     sessions = all.filter(s => !s.is_cancelled && pd(s.date_end) < Date.now()).sort((a, b) => pd(b.date_start) - pd(a.date_start));
     if (!sessions.length) throw new Error('No hay sesiones terminadas en esa temporada.');
-    $('sess').innerHTML = sessions.map(s => `<option value="${s.session_key}">${(s.country_name || s.location || '')} · ${s.session_name} · ${new Date(pd(s.date_start)).toLocaleDateString('es', { day: 'numeric', month: 'short' })}</option>`).join('');
+    $('sess').innerHTML = sessions.map(s => `<option value="${s.session_key}">${(s.country_name || s.location || '')}${s.circuit_short_name ? ' · ' + s.circuit_short_name : ''} · ${s.session_name} · ${new Date(pd(s.date_start)).toLocaleDateString('es', { day: 'numeric', month: 'short' })}</option>`).join('');
     const firstRace = sessions.find(s => s.session_name === 'Race'); if (firstRace) $('sess').value = firstRace.session_key;
   } catch (e) { $('sess').innerHTML = '<option value="">Sin sesiones</option>'; $('msg').textContent = e.message; sessions = []; }
 }
