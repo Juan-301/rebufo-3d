@@ -1,0 +1,6 @@
+{
+  "functions": {
+    "api/osm.js": { "maxDuration": 60 },
+    "api/openf1.js": { "maxDuration": 30 }
+  }
+}

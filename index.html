@@ -44,6 +44,11 @@ header .sp{flex:1}
 .chip{min-height:36px;padding:0 12px;border-radius:8px;border:1px solid transparent;background:transparent;text-align:left;white-space:nowrap}
 .chip.on{background:var(--acc);color:#111;font-weight:700}
 #cams .lbl{font-size:12px;color:var(--dim);padding:2px 6px}
+#cams .lay{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#cams .lay .chip{min-height:30px;font-size:13px;padding:0 8px;border:1px solid var(--line)}
+#cams .lay .chip.on{background:rgba(255,214,10,.16);color:var(--ink);border-color:var(--acc);font-weight:600}
+#qBtn{min-height:30px;font-size:13px;border:1px solid var(--line)}
+@media(min-width:701px){#cams .chip{min-height:32px}}
 footer{position:fixed;left:calc(env(safe-area-inset-left) + 10px);right:calc(env(safe-area-inset-right) + 10px);bottom:calc(env(safe-area-inset-bottom) + 10px);display:flex;gap:10px;align-items:center;padding:8px 10px}
 #play{width:44px;height:44px;border-radius:50%;border:0;background:var(--acc);color:#111;display:grid;place-items:center;flex:none}
 #lapLbl{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;min-width:118px}
@@ -129,6 +134,8 @@ body.ana-open #cams,body.ana-open #hud{display:none}
 #anaBody .kpis b{font-size:18px;font-variant-numeric:tabular-nums}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--dim);margin:6px 0}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+#attr{position:fixed;right:calc(env(safe-area-inset-right) + 12px);bottom:calc(env(safe-area-inset-bottom) + 76px);font-size:11px;color:rgba(255,255,255,.75);text-shadow:0 1px 2px #000;pointer-events:none;z-index:3}
+#attr[hidden]{display:none}
 #rc{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 62px);max-width:min(560px,70vw);padding:8px 14px;font-size:14px;z-index:4;text-align:center}
 #rc[hidden]{display:none}
 #rc b{color:var(--acc);margin-right:8px}
@@ -141,6 +148,7 @@ body.ana-open #cams,body.ana-open #hud{display:none}
 #load .b{height:6px;background:#1d2128;border-radius:3px;overflow:hidden}
 #load .b i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 .note{font-size:12px;color:var(--dim)}
+@media(max-width:420px){.brand span{display:none}}
 @media(max-width:700px){
  #tower{width:104px;top:calc(env(safe-area-inset-top) + 60px);max-height:min(46%,330px);padding:4px}
  #tower .full{display:none}#tower .short{display:inline}
@@ -148,6 +156,9 @@ body.ana-open #cams,body.ana-open #hud{display:none}
  #rows .l{display:none}
  #cams{top:auto;left:calc(env(safe-area-inset-left) + 10px);bottom:calc(env(safe-area-inset-bottom) + 124px);flex-direction:row;overflow-x:auto;padding:4px;scrollbar-width:none}
  #cams .lbl{display:none}
+ #cams .lay{display:contents}
+ #cams .chip,#cams .lay .chip,#qBtn{flex:none}
+ .brand{overflow:hidden}
  .chip{min-height:34px;padding:0 9px;font-size:13px}
  footer{flex-wrap:wrap;gap:8px}
  .tl{order:5;flex-basis:100%}
@@ -242,6 +253,7 @@ body.ana-open #cams,body.ana-open #hud{display:none}
 </div>
 
 <div id="rc" class="pan" hidden aria-live="polite"></div>
+<div id="attr" hidden>Imágenes © Esri, Maxar · Mapa © colaboradores de OpenStreetMap</div>
 <aside id="ana" class="pan" hidden aria-label="Análisis">
  <div class="ana-h">
   <b>Análisis</b>
@@ -554,7 +566,8 @@ async function loadReal(sess, A, B, progress) {
   const wx = weather.map(w => ({ t: pd(w.date) - t0, air: w.air_temperature, track: w.track_temperature, rain: w.rainfall, hum: w.humidity, wind: w.wind_speed })).filter(w => isFinite(w.t)).sort((a, b) => a.t - b.t);
   const full = A === 1 && B === maxLap;
   return { title: (sess.country_name || '') + ' ' + sess.year + ' · ' + sess.session_name + (full ? '' : ' · V' + A + '–' + B), cars, track, pit, corners, maxLap, duration: t1 - t0,
-    real: { k, t0, t1 }, rc, wx, lapRange: [A, B], isRace: /Race|Sprint/.test(sess.session_name) };
+    real: { k, t0, t1 }, rc, wx, lapRange: [A, B], isRace: /Race|Sprint/.test(sess.session_name),
+    circuit: { name: sess.circuit_short_name || '', location: sess.location || '', country: sess.country_name || '', key: sess.circuit_key } };
 }
 
 /* ---------- escena ---------- */
@@ -573,10 +586,10 @@ scene.add(hemi, sun, sun.target);
 let world = null, D = null, ground = null, asphaltMat = null, lineMat = null, trackSize = 1000;
 
 function ribbon(tr, a, b, yOff, colorFn, mask) {
-  const pos = [], col = [], idx = [], c = new THREE.Color();
+  const pos = [], col = [], idx = [], c = new THREE.Color(), fa = typeof a === 'function' ? a : () => a, fb = typeof b === 'function' ? b : () => b;
   for (let i = 0; i < tr.n; i++) {
-    const p = tr.P[i], nn = tr.N[i];
-    pos.push(p.x + nn.x * a, p.y + yOff, p.z + nn.z * a, p.x + nn.x * b, p.y + yOff, p.z + nn.z * b);
+    const p = tr.P[i], nn = tr.N[i], A = fa(i), Bv = fb(i);
+    pos.push(p.x + nn.x * A, p.y + yOff, p.z + nn.z * A, p.x + nn.x * Bv, p.y + yOff, p.z + nn.z * Bv);
     c.set(colorFn(i)); col.push(c.r, c.g, c.b, c.r, c.g, c.b);
   }
   const segs = tr.closed ? tr.n : tr.n - 1;
@@ -653,24 +666,38 @@ function buildWorld(data) {
   const runMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
   asphaltMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, metalness: 0, side: THREE.DoubleSide });
   lineMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, side: THREE.DoubleSide, emissive: 0x000000 });
-  const kmask = tr.curv.map(k => k > .011);
-  for (let i = 0; i < tr.n; i++) if (kmask[i]) { for (let d = -6; d <= 6; d++) { const j = (i + d + tr.n) % tr.n; kmask[j] = kmask[j] || 2; } }
-  const km = kmask.map(Boolean);
+  world.userData = {};
   const add = (g, m) => { const o = new THREE.Mesh(g, m); o.receiveShadow = true; world.add(o); return o; };
-  add(ribbon(tr, -24, -8, -.05, i => km[i] ? '#a89a76' : '#4c6a3c'), runMat);
-  add(ribbon(tr, 8, 24, -.05, i => km[i] ? '#a89a76' : '#4c6a3c'), runMat);
-  add(ribbon(tr, -7.5, 7.5, 0, i => (i % 9 < 4) ? '#2b2d31' : '#2f3135'), asphaltMat);
-  add(ribbon(tr, -7.5, -7.05, .02, () => '#e9e9e9'), lineMat);
-  add(ribbon(tr, 7.05, 7.5, .02, () => '#e9e9e9'), lineMat);
-  const kc = i => (Math.floor(i / 1) % 2) ? '#d21f1f' : '#f2f2f2';
-  add(ribbon(tr, -9, -7.5, .03, kc, km), lineMat);
-  add(ribbon(tr, 7.5, 9, .03, kc, km), lineMat);
+  // ancho y uso de la pista reconstruidos con las posiciones reales de los coches
+  const prof = trackProfile(data), n = tr.n, wL = i => prof.wL[i], wR = i => prof.wR[i];
+  const kL = dilate(tr.curv.map((k, i) => k > .011 || prof.useL[i] > .22), n, 5, tr.closed), kR = dilate(tr.curv.map((k, i) => k > .011 || prof.useR[i] > .22), n, 5, tr.closed);
+  world.userData.runoff = [
+    add(ribbon(tr, i => -(wL(i) + 17), i => -(wL(i) + (kL[i] ? 1.5 : 0)), -.05, i => kL[i] ? GRAVEL : VERGE), runMat),
+    add(ribbon(tr, i => wR(i) + (kR[i] ? 1.5 : 0), i => wR(i) + 17, -.05, i => kR[i] ? GRAVEL : VERGE), runMat)];
+  add(ribbon(tr, i => -wL(i), wR, 0, i => (i % 9 < 4) ? '#2b2d31' : '#2f3135'), asphaltMat);
+  add(ribbon(tr, i => -wL(i), i => -wL(i) + .42, .02, () => '#e9e9e9'), lineMat);
+  add(ribbon(tr, i => wR(i) - .42, wR, .02, () => '#e9e9e9'), lineMat);
+  const kc = i => (i % 2) ? '#d21f1f' : '#f2f2f2';
+  add(ribbon(tr, i => -wL(i) - 1.5, i => -wL(i), .03, kc, kL), lineMat);
+  add(ribbon(tr, wR, i => wR(i) + 1.5, .03, kc, kR), lineMat);
   if (data.pit && data.pit.length > 6) {
     const pt = buildTrack(data.pit, false);
     add(ribbon(pt, -5, 5, -.02, () => '#34363b'), asphaltMat);
     add(ribbon(pt, -5.3, -5, .0, () => '#e9e9e9'), lineMat);
     add(ribbon(pt, 5, 5.3, .0, () => '#e9e9e9'), lineMat);
   }
+  // entorno: muros, boxes, tribuna y, en carreras nocturnas, torres de luz
+  const env = new THREE.Group(); world.add(env); world.userData.env = env;
+  let pitMask = null;
+  if (data.pit && data.pit.length > 6) { const pn = nearIndex(buildTrack(data.pit, false)); pitMask = tr.P.map((p, i) => [-(wL(i) + 17), wR(i) + 17].every(o => pn(p.x + tr.N[i].x * o, p.z + tr.N[i].z * o).d > 14)); }
+  const wallMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7, side: THREE.DoubleSide });
+  const wc = i => (Math.floor(i * tr.ds / 12) % 2) ? '#e6e6e6' : '#1f5fbf';
+  for (const g of [wall(tr, i => -(wL(i) + 17), 1.1, -.05, wc, pitMask), wall(tr, i => wR(i) + 17, 1.1, -.05, wc, pitMask)]) { const m = new THREE.Mesh(g, wallMat); m.castShadow = true; env.add(m); }
+  const venue = proceduralVenue(data, tr, prof); if (venue) { env.add(venue); world.userData.venue = venue; }
+  data.night = NIGHT.test(data.title || '') || !!(data.circuit && NIGHT.test([data.circuit.name, data.circuit.location, data.circuit.country].join(' ')));
+  if (data.night) env.add(lightPoles(tr, prof));
+  // trazada de la vuelta más rápida
+  try { const rl = racingLine(data, tr); if (rl) { world.add(rl); world.userData.line = rl; } } catch (e) { console.warn('trazada', e); }
   for (const c of data.corners || []) { const sp = cornerSprite(c.label); sp.position.set(c.x, c.y + 4, c.z); world.add(sp); cornerSprites.push(sp); }
   // línea de meta
   const p0 = tr.P[0], t0 = tr.T[0];
@@ -694,7 +721,10 @@ function buildWorld(data) {
   focus = [...data.cars].sort((a, b) => a.grid - b.grid)[0];
   orb.target.set((x0 + x1) / 2, 0, (z0 + z1) / 2); orb.dist = trackSize * .95 * Math.max(1, .9 / camera.aspect); orb.phi = .85;
   orbCenter.copy(orb.target);
+  if (data.night) $('sky').value = 'noche';
   applySky($('sky').value);
+  applyLayers();
+  if (data.real && data.circuit) addOSM(data, tr, prof, minY);
   anaSel = null; tel2.a = tel2.b = tel2.lap = tel2.lapB = null; tel2.res = null; tel2.err = ''; lastRc = -1; marksFocus = null;
   updateUI(true);
   if (!$('ana').hidden) renderAna();
@@ -811,6 +841,385 @@ canvas.addEventListener('pointermove', e => {
 });
 canvas.addEventListener('wheel', e => { e.preventDefault(); toOrbit(); orb.dist = Math.max(6, Math.min(trackSize * 3, orb.dist * (1 + e.deltaY * .0012))); }, { passive: false });
 
+/* ---------- nivel 1: pista reconstruida con los datos ---------- */
+const VERGE = '#4c6a3c', GRAVEL = '#a89a76';
+function trackProfile(data) {
+  const tr = data.track, n = tr.n, wL = new Float32Array(n).fill(7.5), wR = new Float32Array(n).fill(7.5), useL = new Float32Array(n), useR = new Float32Array(n);
+  if (!data.real) return { wL, wR, useL, useR };
+  const near = nearIndex(tr), bins = Array.from({ length: n }, () => []);
+  for (const c of data.cars) {
+    const step = Math.max(1, Math.floor(c.t.length / 6000));
+    for (let k = 0; k < c.t.length; k += step) {
+      const r = near(c.x[k], c.z[k]); if (r.i < 0 || r.d > 22) continue;
+      const p = tr.P[r.i], nn = tr.N[r.i];
+      bins[r.i].push((c.x[k] - p.x) * nn.x + (c.z[k] - p.z) * nn.z);
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    const a = bins[i]; if (a.length < 12) continue;
+    a.sort((x, y) => x - y);
+    const lo = a[Math.floor(a.length * .02)], hi = a[Math.floor(a.length * .98)];
+    wL[i] = Math.max(5.5, Math.min(10, -lo + 1.4)); wR[i] = Math.max(5.5, Math.min(10, hi + 1.4));
+    let l = 0, r = 0; for (const v of a) { if (v < -(wL[i] - 2.2)) l++; if (v > wR[i] - 2.2) r++; }
+    useL[i] = l / a.length; useR[i] = r / a.length;
+  }
+  const smooth = arr => { const out = new Float32Array(n); for (let i = 0; i < n; i++) { let s = 0, w = 0; for (let d = -8; d <= 8; d++) { const j = tr.closed ? (i + d + n) % n : Math.max(0, Math.min(n - 1, i + d)); s += arr[j]; w++; } out[i] = s / w; } return out; };
+  return { wL: smooth(wL), wR: smooth(wR), useL: smooth(useL), useR: smooth(useR) };
+}
+function wall(tr, off, h, yOff, colorFn, mask) {
+  const pos = [], col = [], idx = [], c = new THREE.Color(), fo = typeof off === 'function' ? off : () => off;
+  for (let i = 0; i < tr.n; i++) {
+    const p = tr.P[i], nn = tr.N[i], o = fo(i), x = p.x + nn.x * o, z = p.z + nn.z * o;
+    pos.push(x, p.y + yOff, z, x, p.y + yOff + h, z);
+    c.set(colorFn(i)); col.push(c.r, c.g, c.b, c.r, c.g, c.b);
+  }
+  const segs = tr.closed ? tr.n : tr.n - 1;
+  for (let i = 0; i < segs; i++) { if (mask && !mask[i]) continue; const j = (i + 1) % tr.n, a = i * 2, b = j * 2; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+function dilate(mask, n, r, closed) { const out = mask.slice(); for (let i = 0; i < n; i++) if (mask[i]) for (let d = -r; d <= r; d++) { const j = closed ? (i + d + n) % n : i + d; if (j >= 0 && j < n) out[j] = true; } return out; }
+
+/* trazada de la vuelta más rápida, coloreada por aceleración (rojo frena, verde acelera) */
+function fastestLap(data) {
+  let best = null;
+  for (const c of data.cars) for (const q of lapTimes(c)) if (!q.pit && q.n > 1 && (!best || q.s < best.s)) best = { c, n: q.n, s: q.s };
+  return best;
+}
+function racingLine(data, tr) {
+  const fl = fastestLap(data); if (!fl) return null;
+  const c = fl.c, a = lapStartT(c, fl.n), b = a + fl.s * 1000, P = [];
+  for (let k = 0; k < c.t.length; k++) if (c.t[k] >= a && c.t[k] <= b) P.push({ x: c.x[k], y: c.y[k], z: c.z[k], t: c.t[k] });
+  if (P.length < 30) return null;
+  const v = P.map((p, i) => { const q = P[Math.max(0, i - 1)], r = P[Math.min(P.length - 1, i + 1)]; return Math.hypot(r.x - q.x, r.z - q.z) / Math.max(.05, (r.t - q.t) / 1000); });
+  const acc = v.map((_, i) => { const q = Math.max(0, i - 2), r = Math.min(v.length - 1, i + 2); return (v[r] - v[q]) / Math.max(.05, (P[r].t - P[q].t) / 1000); });
+  const pos = [], col = [], idx = [], cc = new THREE.Color();
+  for (let i = 0; i < P.length; i++) {
+    const q = P[Math.max(0, i - 1)], r = P[Math.min(P.length - 1, i + 1)];
+    let tx = r.x - q.x, tz = r.z - q.z; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+    const nx = -tz * .22, nz = tx * .22, y = P[i].y + .07;
+    pos.push(P[i].x - nx, y, P[i].z - nz, P[i].x + nx, y, P[i].z + nz);
+    const a2 = acc[i]; cc.set(a2 < -6 ? '#ff3b30' : a2 > 1.5 ? '#38d36b' : '#ffd60a'); col.push(cc.r, cc.g, cc.b, cc.r, cc.g, cc.b);
+    if (i < P.length - 1) { const A = i * 2; idx.push(A, A + 1, A + 2, A + 1, A + 3, A + 2); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: .8 }));
+  m.userData.info = fl; return m;
+}
+
+/* geometría combinada para cajas (edificio de boxes, tribunas) */
+function boxBatch() {
+  const pos = [], col = [], idx = [], cc = new THREE.Color();
+  const quad = (a, b, c2, d, color) => { const k = pos.length / 3; pos.push(...a, ...b, ...c2, ...d); cc.set(color); for (let i = 0; i < 4; i++) col.push(cc.r, cc.g, cc.b); idx.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+  return {
+    // caja orientada: centro (x,y,z) en la base, dirección (dx,dz), largo, fondo, alto
+    box(x, y, z, dx, dz, len, dep, h, color, top) {
+      const ux = dx * len / 2, uz = dz * len / 2, vx = -dz * dep / 2, vz = dx * dep / 2;
+      const c = [[x - ux - vx, z - uz - vz], [x + ux - vx, z + uz - vz], [x + ux + vx, z + uz + vz], [x - ux + vx, z - uz + vz]];
+      for (let i = 0; i < 4; i++) { const p = c[i], q = c[(i + 1) % 4]; quad([p[0], y, p[1]], [q[0], y, q[1]], [q[0], y + h, q[1]], [p[0], y + h, p[1]], color); }
+      quad([c[0][0], y + h, c[0][1]], [c[3][0], y + h, c[3][1]], [c[2][0], y + h, c[2][1]], [c[1][0], y + h, c[1][1]], top || color);
+    },
+    poly(ring, y, h, color, roof) { // ring: [[x,z],...] sin repetir el primero
+      for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length]; quad([p[0], y, p[1]], [q[0], y, q[1]], [q[0], y + h, q[1]], [p[0], y + h, p[1]], color); }
+      const tri = THREE.ShapeUtils.triangulateShape(ring.map(p => new THREE.Vector2(p[0], p[1])), []), k = pos.length / 3;
+      cc.set(roof || color); for (const p of ring) { pos.push(p[0], y + h, p[1]); col.push(cc.r, cc.g, cc.b); }
+      for (const t of tri) idx.push(k + t[0], k + t[2], k + t[1]);
+    },
+    flat(ring, y, color) {
+      const tri = THREE.ShapeUtils.triangulateShape(ring.map(p => new THREE.Vector2(p[0], p[1])), []), k = pos.length / 3;
+      cc.set(color); for (const p of ring) { pos.push(p[0], y, p[1]); col.push(cc.r, cc.g, cc.b); }
+      for (const t of tri) idx.push(k + t[0], k + t[2], k + t[1]);
+    },
+    mesh(mat) {
+      if (!pos.length) return null;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide }));
+      m.castShadow = true; m.receiveShadow = true; return m;
+    }
+  };
+}
+const SEATS = ['#2a5bd7', '#d8342c', '#e5e7eb', '#1f9d55', '#f2b705', '#7c3aed'];
+function proceduralVenue(data, tr, prof) {
+  const B = boxBatch(), n = tr.n, i0 = 0;
+  // recta principal: tramo alrededor de la meta
+  const span = Math.min(Math.floor(260 / tr.ds), n >> 3);
+  let pitSide = 1;
+  if (data.pit && data.pit.length > 6) {
+    const pt = buildTrack(data.pit, false), near = nearIndex(tr);
+    // del lado contrario a la pista
+    let sd = 0; for (let k = 0; k < pt.n; k += 4) { const p = pt.P[k], r = near(p.x, p.z); if (r.i >= 0) sd += (p.x - tr.P[r.i].x) * tr.N[r.i].x + (p.z - tr.P[r.i].z) * tr.N[r.i].z; } pitSide = sd >= 0 ? 1 : -1;
+    const step = Math.max(1, Math.round(18 / pt.ds));
+    for (let k = Math.floor(pt.n * .18); k < pt.n * .82; k += step) {
+      const p = pt.P[k], t = pt.T[k], nn = pt.N[k], ry = near(p.x, p.z);
+      let s2 = (p.x + nn.x * 20 - tr.P[ry.i].x) ** 2 + (p.z + nn.z * 20 - tr.P[ry.i].z) ** 2 > (p.x - nn.x * 20 - tr.P[ry.i].x) ** 2 + (p.z - nn.z * 20 - tr.P[ry.i].z) ** 2 ? 1 : -1;
+      B.box(p.x + nn.x * s2 * 15, p.y, p.z + nn.z * s2 * 15, t.x, t.z, 18.5, 16, 10, '#c9ccd1', '#8d939b');
+      B.box(p.x + nn.x * s2 * 6.6, p.y + 7.2, p.z + nn.z * s2 * 6.6, t.x, t.z, 18.5, .6, 1.6, '#1b1e23');
+    }
+  } else {
+    for (let k = -span; k <= span; k += Math.max(1, Math.round(18 / tr.ds))) {
+      const i = (i0 + k + n) % n, p = tr.P[i], t = tr.T[i], nn = tr.N[i], o = pitSide * (prof.wR[i] + 30);
+      B.box(p.x + nn.x * o, p.y, p.z + nn.z * o, t.x, t.z, 18.5, 16, 10, '#c9ccd1', '#8d939b');
+    }
+  }
+  // tribuna escalonada del otro lado de la recta
+  for (let k = -span; k <= span; k += Math.max(1, Math.round(16 / tr.ds))) {
+    const i = (i0 + k + n) % n, p = tr.P[i], t = tr.T[i], nn = tr.N[i], base = (pitSide > 0 ? prof.wL[i] : prof.wR[i]) + 20, seat = SEATS[(Math.abs(k) >> 2) % SEATS.length];
+    for (let r = 0; r < 7; r++) { const o = -pitSide * (base + r * 2.6); B.box(p.x + nn.x * o, p.y, p.z + nn.z * o, t.x, t.z, 16, 2.6, 1.6 + r * 1.35, r % 2 ? seat : '#9aa1aa', seat); }
+    const o = -pitSide * (base + 7 * 2.6 + 1.2); B.box(p.x + nn.x * o, p.y, p.z + nn.z * o, t.x, t.z, 16, 1.4, 14, '#6b7280');
+  }
+  return B.mesh();
+}
+function lightPoles(tr, prof) {
+  const every = Math.max(1, Math.round(70 / tr.ds)), list = [];
+  for (let i = 0; i < tr.n; i += every) { const side = (i / every) % 2 ? 1 : -1, o = side * ((side > 0 ? prof.wR[i] : prof.wL[i]) + 19); list.push([tr.P[i].x + tr.N[i].x * o, tr.P[i].y, tr.P[i].z + tr.N[i].z * o]); }
+  const pole = new THREE.InstancedMesh(new THREE.BoxGeometry(.45, 18, .45), new THREE.MeshStandardMaterial({ color: 0x9aa1aa }), list.length);
+  const head = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, .9, 2.6), new THREE.MeshStandardMaterial({ color: 0xfff3d6, emissive: 0xfff3d6, emissiveIntensity: 2 }), list.length);
+  const m = new THREE.Matrix4();
+  list.forEach((p, k) => { m.makeTranslation(p[0], p[1] + 9, p[2]); pole.setMatrixAt(k, m); m.makeTranslation(p[0], p[1] + 18.4, p[2]); head.setMatrixAt(k, m); });
+  const g = new THREE.Group(); g.add(pole, head); return g;
+}
+const NIGHT = /lusail|qatar|las vegas|singapore|marina bay|sakhir|bahrain|jeddah|saudi|yas marina|abu dhabi/i;
+
+/* cielo en degradado */
+const skyMat = new THREE.ShaderMaterial({
+  uniforms: { top: { value: new THREE.Color(0x4a86c5) }, bottom: { value: new THREE.Color(0xcfe3f2) } },
+  vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 vP; void main(){ float h = clamp(vP.y * 1.6 + .08, 0.0, 1.0); gl_FragColor = vec4(mix(bottom, top, pow(h, .7)), 1.0); }',
+  side: THREE.BackSide, depthWrite: false, fog: false
+});
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(15000, 32, 16), skyMat); skyDome.renderOrder = -1; scene.add(skyDome);
+const SKYTOP = { dia: 0x3f7fc4, atardecer: 0x4b3a6b, noche: 0x03050c, lluvia: 0x3c444d };
+
+/* calidad adaptativa */
+let quality = 'auto', pr = Math.min(devicePixelRatio || 1, 2), fpsN = 0, fpsT = performance.now();
+function setPR(v) { pr = Math.max(.6, Math.min(Math.min(devicePixelRatio || 1, 2), v)); renderer.setPixelRatio(pr); resize(); }
+function applyQuality() {
+  if (quality === 'alta') { setPR(2); sun.castShadow = true; }
+  if (quality === 'baja') { setPR(.75); sun.castShadow = false; }
+  if (quality === 'auto') { setPR(Math.min(devicePixelRatio || 1, 2)); sun.castShadow = true; }
+}
+function tickQuality(now) {
+  fpsN++;
+  if (now - fpsT < 2500) return;
+  const fps = fpsN * 1000 / (now - fpsT); fpsN = 0; fpsT = now;
+  if (quality !== 'auto' || document.hidden) return;
+  if (fps < 40 && pr > .7) setPR(pr - .25);
+  else if (fps < 28 && sun.castShadow) sun.castShadow = false;
+  else if (fps > 57 && pr < Math.min(devicePixelRatio || 1, 2)) setPR(pr + .25);
+}
+
+/* capas visibles */
+const layers = { line: true, env: true, map: true, labels: true };
+const QNAME = { auto: 'Calidad auto', alta: 'Calidad alta', baja: 'Calidad baja' };
+$('cams').insertAdjacentHTML('beforeend', '<div class="lbl">Capas</div><div class="lay">' + [['line', 'Trazada'], ['env', 'Entorno'], ['map', 'Mapa'], ['labels', 'Etiquetas']].map(([k, l]) => `<button class="chip on" data-layer="${k}">${l}</button>`).join('') + '</div><button class="chip" id="qBtn">Calidad auto</button>');
+$('cams').addEventListener('click', e => {
+  const b = e.target.closest('[data-layer]');
+  if (b) { const k = b.dataset.layer; layers[k] = !layers[k]; b.classList.toggle('on', layers[k]); applyLayers(); return; }
+  if (e.target.id === 'qBtn') { quality = { auto: 'alta', alta: 'baja', baja: 'auto' }[quality]; e.target.textContent = QNAME[quality]; applyQuality(); }
+});
+function applyLayers() {
+  labelsOn = layers.labels;
+  if (!world) return;
+  const u = world.userData;
+  if (u.line) u.line.visible = layers.line;
+  if (u.env) u.env.visible = layers.env;
+  if (u.osm) u.osm.visible = layers.env && layers.map;
+  if (u.sat) u.sat.visible = layers.map;
+  if (u.runoff) u.runoff.forEach(m => m.visible = !(layers.map && u.sat));
+  if (u.venue) u.venue.visible = layers.env && !(layers.map && u.osmBuildings);
+  for (const s of cornerSprites) s.visible = layers.labels;
+  $('attr').hidden = !(layers.map && (u.sat || u.osm));
+}
+
+/* ---------- nivel 2: OpenStreetMap y satélite alineados con la pista ---------- */
+// centro aproximado de cada circuito (lat, lon); se busca por nombre corto o ciudad de OpenF1
+const GEO = [
+  [/sakhir|bahrain/i, 26.0325, 50.5106], [/jeddah/i, 21.6319, 39.1044], [/melbourne|albert/i, -37.8497, 144.968],
+  [/suzuka/i, 34.8431, 136.541], [/shanghai/i, 31.3389, 121.2197], [/miami/i, 25.9581, -80.2389], [/imola/i, 44.3439, 11.7167],
+  [/monte carlo|monaco/i, 43.7347, 7.4206], [/montr[eé]al|villeneuve/i, 45.5, -73.5228], [/catalunya|barcelona/i, 41.57, 2.2611],
+  [/spielberg|austria/i, 47.2197, 14.7647], [/silverstone/i, 52.0786, -1.0169], [/hungaroring|budapest/i, 47.5789, 19.2486],
+  [/spa|francorchamps/i, 50.4372, 5.9714], [/zandvoort/i, 52.3888, 4.5409], [/monza/i, 45.6156, 9.2811], [/baku/i, 40.3725, 49.8533],
+  [/singapore|marina bay/i, 1.2914, 103.864], [/austin|americas/i, 30.1328, -97.6411], [/mexico/i, 19.4042, -99.0907],
+  [/interlagos|s[aã]o paulo/i, -23.7036, -46.6997], [/las vegas/i, 36.1147, -115.1728], [/lusail|qatar/i, 25.49, 51.4542],
+  [/yas marina|abu dhabi/i, 24.4672, 54.6031], [/madring|madrid/i, 40.465, -3.617], [/portim[aã]o|algarve/i, 37.227, -8.6267],
+  [/istanbul/i, 40.9517, 29.405], [/sochi/i, 43.4057, 39.9578], [/paul ricard|le castellet/i, 43.2506, 5.7917], [/n[uü]rburgring/i, 50.3356, 6.9475]
+];
+function geoFor(info) { const s = [info.name, info.location, info.country].join(' '); const g = GEO.find(q => q[0].test(s)); return g ? { lat: g[1], lon: g[2] } : null; }
+
+async function fetchOSM(lat, lon) {
+  if (PROXY) { const r = await fetch('/api/osm?lat=' + lat + '&lon=' + lon); if (!r.ok) throw new Error('osm ' + r.status); return r.json(); }
+  const q = osmQuery(lat, lon);
+  const r = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(q) });
+  if (!r.ok) throw new Error('overpass ' + r.status);
+  return compactOSM(await r.json());
+}
+function osmQuery(lat, lon) {
+  const a = (r) => `(around:${r},${lat},${lon})`;
+  return `[out:json][timeout:50];(way["highway"="raceway"]${a(3200)};way["building"]${a(2200)};way["leisure"~"stadium|grandstand"]${a(2600)};way["natural"="water"]${a(2600)};way["natural"="wood"]${a(2600)};way["landuse"="forest"]${a(2600)};);out geom;`;
+}
+function compactOSM(j) {
+  const out = [];
+  for (const e of j.elements || []) {
+    if (e.type !== 'way' || !e.geometry || e.geometry.length < 2) continue;
+    const t = e.tags || {}, c = e.geometry.map(p => [+p.lat.toFixed(6), +p.lon.toFixed(6)]);
+    let k = null, h = 0;
+    if (t.highway === 'raceway') k = 'race';
+    else if (t.building === 'grandstand' || /stadium|grandstand/.test(t.leisure || '')) k = 'stand';
+    else if (t.building) k = 'bld';
+    else if (t.natural === 'water') k = 'water';
+    else if (t.natural === 'wood' || t.landuse === 'forest') k = 'wood';
+    if (!k) continue;
+    if (t.height) h = parseFloat(t.height) || 0; else if (t['building:levels']) h = (parseFloat(t['building:levels']) || 0) * 3.2;
+    out.push(h ? [k, c, Math.round(h)] : [k, c]);
+  }
+  return { ways: out };
+}
+// proyección local en metros, misma orientación que el mundo (x = este, z = -norte)
+function projector(lat0, lon0) { const kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540; return ([lat, lon]) => ({ x: (lon - lon0) * kx, z: -(lat - lat0) * ky }); }
+
+// alinea el trazado de OSM con la pista: búsqueda gruesa de giro + ICP de similitud (Umeyama 2D)
+function alignTrack(trackPts, osmPts) {
+  const cell = 30, H = new Map(), key = (x, z) => Math.floor(x / cell) + ',' + Math.floor(z / cell);
+  osmPts.forEach((p, i) => { const k = key(p.x, p.z); if (!H.has(k)) H.set(k, []); H.get(k).push(i); });
+  const nearest = (x, z) => { let best = 1e9, bi = -1; const cx = Math.floor(x / cell), cz = Math.floor(z / cell); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const i of H.get((cx + a) + ',' + (cz + b)) || []) { const d = (osmPts[i].x - x) ** 2 + (osmPts[i].z - z) ** 2; if (d < best) { best = d; bi = i; } } return { i: bi, d: Math.sqrt(best) }; };
+  const T = trackPts, cT = T.reduce((a, p) => ({ x: a.x + p.x / T.length, z: a.z + p.z / T.length }), { x: 0, z: 0 });
+  const cO = osmPts.reduce((a, p) => ({ x: a.x + p.x / osmPts.length, z: a.z + p.z / osmPts.length }), { x: 0, z: 0 });
+  // transformación mundo -> osm: q = s * R(th) * (p - t)
+  const toOsm = (tf, p) => { const dx = p.x - tf.tx, dz = p.z - tf.tz, c = Math.cos(tf.th), s = Math.sin(tf.th); return { x: tf.s * (c * dx - s * dz), z: tf.s * (s * dx + c * dz) }; };
+  const score = tf => { let sum = 0, cnt = 0; for (let k = 0; k < T.length; k += 3) { const q = toOsm(tf, T[k]), r = nearest(q.x, q.z); sum += Math.min(r.d, 150); cnt++; } return sum / cnt; };
+  let best = null;
+  for (let a = 0; a < 360; a += 4) {
+    const th = a * Math.PI / 180, c = Math.cos(th), s = Math.sin(th);
+    // traslación para que el centro de la pista caiga en el centro de OSM
+    const tf = { s: 1, th, tx: 0, tz: 0 };
+    const ix = c * cO.x + s * cO.z, iz = -s * cO.x + c * cO.z; tf.tx = cT.x - ix; tf.tz = cT.z - iz;
+    const sc = score(tf); if (!best || sc < best.sc) best = { ...tf, sc };
+  }
+  let tf = best;
+  for (let it = 0; it < 30; it++) {
+    const pairs = [];
+    for (const p of T) { const q = toOsm(tf, p), r = nearest(q.x, q.z); if (r.i >= 0) pairs.push([p, osmPts[r.i], r.d]); }
+    pairs.sort((a, b) => a[2] - b[2]); const use = pairs.slice(0, Math.floor(pairs.length * .8));
+    if (use.length < 20) break;
+    // similitud que lleva mundo (p) a osm (q)
+    let mx = 0, mz = 0, nx = 0, nz = 0; for (const [p, q] of use) { mx += p.x; mz += p.z; nx += q.x; nz += q.z; } mx /= use.length; mz /= use.length; nx /= use.length; nz /= use.length;
+    let sxx = 0, sxz = 0, szx = 0, szz = 0, vp = 0;
+    for (const [p, q] of use) { const ax = p.x - mx, az = p.z - mz, bx = q.x - nx, bz = q.z - nz; sxx += ax * bx; sxz += ax * bz; szx += az * bx; szz += az * bz; vp += ax * ax + az * az; }
+    const th = Math.atan2(sxz - szx, sxx + szz), c = Math.cos(th), s = Math.sin(th);
+    let sc = ((sxx + szz) * c + (sxz - szx) * s) / vp; sc = Math.max(.85, Math.min(1.15, sc));
+    // q = sc*R*(p - t)  =>  t = m - R^-1 n / sc
+    const ix = (c * nx + s * nz) / sc, iz = (-s * nx + c * nz) / sc;
+    tf = { s: sc, th, tx: mx - ix, tz: mz - iz };
+  }
+  const res = T.map(p => { const q = toOsm(tf, p); return nearest(q.x, q.z).d; }).sort((a, b) => a - b);
+  tf.err = res[res.length >> 1];
+  // inversa: osm -> mundo
+  tf.toWorld = q => { const c = Math.cos(-tf.th), s = Math.sin(-tf.th), x = q.x / tf.s, z = q.z / tf.s; return { x: c * x - s * z + tf.tx, z: s * x + c * z + tf.tz }; };
+  return tf;
+}
+
+function pointIn(ring, x, z) { let ins = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) ins = !ins; } return ins; }
+const BLD = ['#c8c2b8', '#bdb6aa', '#d2cdc4', '#b4b9bf', '#c9c3bb'];
+
+async function addOSM(data, tr, prof, minY) {
+  const info = data.circuit; if (!info) return;
+  const geo = geoFor(info); if (!geo) return;
+  let osm;
+  try { osm = await fetchOSM(geo.lat, geo.lon); } catch (e) { console.warn('OSM no disponible', e); return; }
+  if (D !== data) return;
+  const P = projector(geo.lat, geo.lon), race = osm.ways.filter(w => w[0] === 'race');
+  if (!race.length) return;
+  // puntos del trazado OSM cada ~5 m
+  const osmPts = [];
+  for (const w of race) { const pts = w[1].map(P); for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], d = Math.hypot(b.x - a.x, b.z - a.z), k = Math.max(1, Math.round(d / 5)); for (let j = 0; j < k; j++) osmPts.push({ x: a.x + (b.x - a.x) * j / k, z: a.z + (b.z - a.z) * j / k }); } }
+  const trackPts = []; for (let i = 0; i < tr.n; i += 2) trackPts.push(tr.P[i]);
+  const tf = alignTrack(trackPts, osmPts);
+  console.info('Alineación OSM: error mediano', tf.err.toFixed(1), 'm, escala', tf.s.toFixed(3));
+  if (!(tf.err < 14)) return;
+  const W = ll => tf.toWorld(P(ll));
+  // altura del terreno: la del punto de pista más cercano (muestreo grueso)
+  const samp = []; for (let i = 0; i < tr.n; i += 8) samp.push(tr.P[i]);
+  const groundY = (x, z) => { let b = 1e12, y = minY; for (const p of samp) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < b) { b = d; y = p.y; } } return y - .3; };
+  const near = nearIndex(tr), B = boxBatch(), F = boxBatch(), trees = [];
+  let nb = 0;
+  for (const [k, ll, h] of osm.ways) {
+    if (k === 'race') continue;
+    let ring = ll.map(W).map(p => [p.x, p.z]);
+    if (ring.length > 2 && Math.hypot(ring[0][0] - ring[ring.length - 1][0], ring[0][1] - ring[ring.length - 1][1]) < .5) ring = ring.slice(0, -1);
+    if (ring.length < 3) continue;
+    let cx = 0, cz = 0; for (const p of ring) { cx += p[0]; cz += p[1]; } cx /= ring.length; cz /= ring.length;
+    const r = near(cx, cz); if (r.i >= 0 && r.d < 11) continue;
+    const y = groundY(cx, cz);
+    try {
+      if (k === 'bld' || k === 'stand') {
+        if (nb++ > 6000) continue;
+        const hh = h || (k === 'stand' ? 14 : 8 + (Math.abs(Math.round(cx * 7 + cz * 3)) % 5));
+        B.poly(ring, y, hh, k === 'stand' ? '#8f9aa6' : BLD[Math.abs(Math.round(cx + cz)) % BLD.length], k === 'stand' ? SEATS[Math.abs(Math.round(cx)) % SEATS.length] : '#9b958c');
+      } else if (k === 'water') F.flat(ring, y + .05, '#2f6f9f');
+      else if (k === 'wood') {
+        F.flat(ring, y + .04, '#2f4a2a');
+        let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const p of ring) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+        const want = Math.min(600, (x1 - x0) * (z1 - z0) / 180);
+        for (let t = 0; t < want * 2 && trees.length < 5000; t++) { const x = x0 + Math.random() * (x1 - x0), z = z0 + Math.random() * (z1 - z0); if (pointIn(ring, x, z)) { const rr = near(x, z); if (rr.i < 0 || rr.d > 18) trees.push([x, y, z, 6 + Math.random() * 7]); } }
+      }
+    } catch (e) { /* polígono raro: se omite */ }
+  }
+  const g = new THREE.Group();
+  const mb = B.mesh(); if (mb) g.add(mb);
+  const mf = F.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide })); if (mf) { mf.castShadow = false; g.add(mf); }
+  if (trees.length) {
+    const im = new THREE.InstancedMesh(new THREE.ConeGeometry(2.6, 1, 6), new THREE.MeshStandardMaterial({ color: 0x2c5a2a, roughness: 1 }), trees.length);
+    const m = new THREE.Matrix4(), s = new THREE.Vector3(), q = new THREE.Quaternion(), v = new THREE.Vector3();
+    trees.forEach((t, i) => { v.set(t[0], t[1] + t[3] / 2, t[2]); s.set(1 + t[3] / 14, t[3], 1 + t[3] / 14); m.compose(v, q, s); im.setMatrixAt(i, m); });
+    g.add(im);
+  }
+  world.add(g); world.userData.osm = g; world.userData.osmBuildings = nb > 5;
+  await addSatellite(data, geo, P, tf, minY);
+  applyLayers();
+}
+
+/* textura satelital del suelo (Esri World Imagery) */
+const TILE = (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+function lon2t(lon, z) { return (lon + 180) / 360 * 2 ** z; }
+function lat2t(lat, z) { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z; }
+function t2lon(x, z) { return x / 2 ** z * 360 - 180; }
+function t2lat(y, z) { const n = Math.PI - 2 * Math.PI * y / 2 ** z; return 180 / Math.PI * Math.atan(.5 * (Math.exp(n) - Math.exp(-n))); }
+async function addSatellite(data, geo, P, tf, minY) {
+  // límites de la pista en lat/lon, con margen
+  let la0 = Infinity, la1 = -Infinity, lo0 = Infinity, lo1 = -Infinity;
+  const kx = 111320 * Math.cos(geo.lat * Math.PI / 180), ky = 110540;
+  for (let i = 0; i < data.track.n; i += 10) {
+    const p = data.track.P[i], c = Math.cos(tf.th), s = Math.sin(tf.th), dx = p.x - tf.tx, dz = p.z - tf.tz;
+    const q = { x: tf.s * (c * dx - s * dz), z: tf.s * (s * dx + c * dz) };
+    const lat = geo.lat - q.z / ky, lon = geo.lon + q.x / kx;
+    la0 = Math.min(la0, lat); la1 = Math.max(la1, lat); lo0 = Math.min(lo0, lon); lo1 = Math.max(lo1, lon);
+  }
+  const mLat = 700 / ky, mLon = 700 / kx; la0 -= mLat; la1 += mLat; lo0 -= mLon; lo1 += mLon;
+  let z = 17, X0, X1, Y0, Y1;
+  for (; z > 12; z--) { X0 = Math.floor(lon2t(lo0, z)); X1 = Math.floor(lon2t(lo1, z)); Y0 = Math.floor(lat2t(la1, z)); Y1 = Math.floor(lat2t(la0, z)); if ((X1 - X0 + 1) * (Y1 - Y0 + 1) <= 64) break; }
+  const nx = X1 - X0 + 1, ny = Y1 - Y0 + 1, px = Math.min(256, Math.floor(4096 / Math.max(nx, ny)));
+  const cv = document.createElement('canvas'); cv.width = nx * px; cv.height = ny * px;
+  const ctx = cv.getContext('2d');
+  const jobs = [];
+  for (let x = X0; x <= X1; x++) for (let y = Y0; y <= Y1; y++) jobs.push(new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { ctx.drawImage(im, (x - X0) * px, (y - Y0) * px, px, px); res(1); }; im.onerror = () => res(0); im.src = TILE(z, x, y); }));
+  const ok = (await Promise.all(jobs)).reduce((a, b) => a + b, 0);
+  if (D !== data || ok < jobs.length * .6) return;
+  let tex; try { tex = new THREE.CanvasTexture(cv); } catch (e) { return; }
+  tex.anisotropy = 8;
+  // esquinas del mosaico en el mundo
+  const corner = (tx, ty) => tf.toWorld(P([t2lat(ty, z), t2lon(tx, z)]));
+  const nw = corner(X0, Y0), ne = corner(X1 + 1, Y0), se = corner(X1 + 1, Y1 + 1), sw = corner(X0, Y1 + 1), y = minY - .3;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([nw.x, y, nw.z, ne.x, y, ne.z, se.x, y, se.z, sw.x, y, sw.z], 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2));
+  g.setIndex([0, 2, 1, 0, 3, 2]); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, roughness: 1, side: THREE.DoubleSide }));
+  m.receiveShadow = true; world.add(m); world.userData.sat = m;
+}
+
 /* ---------- ambiente ---------- */
 const sunDir = new THREE.Vector3();
 const SKY = {
@@ -830,6 +1239,7 @@ function makeRain() {
 function applySky(k) {
   const s = SKY[k];
   scene.background = new THREE.Color(s.bg);
+  skyMat.uniforms.top.value.set(SKYTOP[k]); skyMat.uniforms.bottom.value.set(s.bg);
   scene.fog = new THREE.Fog(s.bg, s.rain ? 30 : trackSize * .5, Math.max(400, trackSize * s.fog));
   hemi.color.set(s.hs); hemi.groundColor.set(s.hg); hemi.intensity = s.hi;
   sun.color.set(s.sc); sun.intensity = s.si; sunDir.set(...s.dir).normalize();
@@ -837,6 +1247,7 @@ function applySky(k) {
   if (asphaltMat) { asphaltMat.roughness = s.rain ? .25 : .85; asphaltMat.metalness = s.rain ? .35 : 0; asphaltMat.color.set(s.rain ? 0xc4cad0 : 0xffffff); }
   if (lineMat) lineMat.emissive.setRGB(s.lines, s.lines, s.lines);
   M.tail.emissiveIntensity = k === 'noche' || k === 'lluvia' ? 3 : 1.2;
+  if (k === 'noche' && D && D.night) { hemi.color.set(0xfff1dc); hemi.groundColor.set(0x2a2a30); hemi.intensity = .95; sun.intensity = .55; sun.color.set(0xfff1dc); if (lineMat) lineMat.emissive.setRGB(.15, .15, .15); }
   rainOn = s.rain; if (rainOn && !rain) makeRain(); if (rain) rain.visible = rainOn;
 }
 function updateRain(dt) {
@@ -1298,7 +1709,8 @@ function makeLiveWorld(track, corners) {
   if (LV.world) return;
   for (const c of Object.values(LV.cars)) { for (const p of c.raw) pushPos(c, p.t, p); c.raw = []; }
   const s = LV.session || {};
-  const data = { title: (s.country || s.meeting || 'F1') + ' · ' + (s.name || 'Sesión') + ' · en vivo', cars: Object.values(LV.cars), track, corners, pit: null, maxLap: LV.total || 0, duration: 1, live: true };
+  const data = { title: (s.country || s.meeting || 'F1') + ' · ' + (s.name || 'Sesión') + ' · en vivo', cars: Object.values(LV.cars), track, corners, pit: null, maxLap: LV.total || 0, duration: 1, live: true,
+    circuit: { name: s.circuit || '', location: s.meeting || '', country: s.country || '' } };
   LV.world = true; LV.D = data;
   buildWorld(data); setCam('libre');
   $('load').hidden = true;
@@ -1399,6 +1811,7 @@ function frame(now) {
     if (now - lastHud > 70) { lastHud = now; updateHUD(); }
   }
   renderer.render(scene, camera);
+  tickQuality(now);
   requestAnimationFrame(frame);
 }
 setPlayIcon(); setCam('libre'); applySky('dia');

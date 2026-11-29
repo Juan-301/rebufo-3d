@@ -25,6 +25,12 @@ OpenF1 bloquea su acceso gratis, incluidas las sesiones pasadas, desde 30 minuto
 - Mensajes de dirección de carrera mientras se reproduce.
 - Ambientes de día, atardecer, noche y lluvia.
 
+**Visual**
+- Pista reconstruida con los datos: ancho por tramo, pianos y grava donde se usan, y la trazada de la vuelta rápida coloreada por aceleración.
+- Muros, edificio de boxes y tribuna; torres de luz en las carreras nocturnas.
+- Entorno real de OpenStreetMap (edificios, tribunas, agua, bosques) y suelo satelital, alineados con la pista.
+- Capas que se pueden apagar (trazada, entorno, mapa, etiquetas) y calidad automática, alta o baja.
+
 **Panel de análisis**
 - Ritmo: tiempo por vuelta de los pilotos elegidos, con mejor vuelta, media limpia y última.
 - Posiciones: evolución vuelta a vuelta y posiciones ganadas o perdidas.
@@ -41,6 +47,7 @@ index.html          App completa (Three.js r128 desde cdnjs, sin build)
 api/openf1.js       Proxy de OpenF1 en Vercel: evita CORS, reintenta errores 5xx,
                     compacta location/car_data (c=1) y cachea en el CDN
 api/circuit.js      Proxy de MultiViewer para el trazado y los números de curva
+api/osm.js          Proxy de Overpass (OpenStreetMap) para el entorno del circuito, con caché de 30 días
 relay/server.js     Relay del feed en vivo de F1 (Node + ws), para Render u otro host
 render.yaml         Blueprint de Render para el relay
 ```
@@ -71,6 +78,8 @@ D = {
 3. Llevar el panel de análisis al modo en vivo, con los arreglos que va llenando `startLive()`.
 4. Guardar cada sesión que llegue por el relay, para repetirla aunque OpenF1 esté bloqueado.
 
+Más adelante, el nivel visual 3 (fotorrealista) está descrito en [ROADMAP.md](ROADMAP.md).
+
 ## Desarrollo local
 
 ```bash
@@ -80,4 +89,4 @@ cd relay && npm install && npm start # el relay, en ws://localhost:8080
 
 ## Aviso
 
-Proyecto personal de fans, no oficial, sin relación con Formula 1 ni con la FIA. El feed en vivo no es una API pública y puede cambiar o cerrarse en cualquier momento.
+Imágenes satelitales © Esri y sus proveedores; mapa © colaboradores de OpenStreetMap (ODbL). Proyecto personal de fans, no oficial, sin relación con Formula 1 ni con la FIA. El feed en vivo no es una API pública y puede cambiar o cerrarse en cualquier momento.
