@@ -14,6 +14,8 @@
   - El trazado de OSM se alinea con la pista de F1 por ICP de similitud: giro, escala y traslado.
   - Una textura satelital de Esri World Imagery hace de suelo.
 
+- **Fase visual 1 del nivel máximo:** motor Three.js r170, postproceso (MSAA, bloom, ACES), cielo físico y reflejos, relieve real, coches detallados por equipo, partículas y modo Ultra.
+
 ## Pendiente: en vivo
 
 Ver la sección "Hoja de ruta hacia el en vivo" del README: desplegar el relay, probarlo en una sesión real y llevar el análisis al modo en vivo.
@@ -36,4 +38,4 @@ Criterios para elegir:
 2. Que se pueda apagar desde la capa **Mapa**.
 3. Que respete la licencia y la atribución de cada proveedor.
 
-Primer experimento sugerido: relieve del terreno con Terrarium, alineado con la misma transformación que ya usa OSM, porque no necesita cuentas ni claves.
+El relieve con Terrarium ya está hecho. Lo siguiente del nivel 3 es Google Photorealistic 3D Tiles con `3d-tiles-renderer`, que ya es compatible con el motor actual (r170).

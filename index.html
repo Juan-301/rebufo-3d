@@ -267,8 +267,15 @@ body.ana-open #cams,body.ana-open #hud{display:none}
 </aside>
 <div id="load" class="pan" hidden><div class="t" id="loadT">Cargando…</div><div class="b"><i id="loadB"></i></div></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 {
 const $ = id => document.getElementById(id);
 const API = 'https://api.openf1.org/v1/';
@@ -573,24 +580,38 @@ async function loadReal(sess, A, B, progress) {
 
 /* ---------- escena ---------- */
 const canvas = $('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .95;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 20000);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
-const sun = new THREE.DirectionalLight(0xffffff, 1.4);
-sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+const sun = new THREE.DirectionalLight(0xffffff, 3);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03;
+// postproceso: MSAA en búfer de media precisión, bloom y salida con tone mapping
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .4, .4, 2.6);
+composer.addPass(bloom); composer.addPass(new OutputPass());
+// textura de grano para asfalto y pasto
+const grain = (() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d'), im = g.createImageData(256, 256);
+  for (let i = 0; i < 256 * 256; i++) { const v = 205 + (Math.random() - .5) * 44 + (Math.random() < .015 ? 30 : 0); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = Math.max(0, Math.min(255, v)); im.data[i * 4 + 3] = 255; }
+  g.putImageData(im, 0, 0);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+})();
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 800 });
 scene.add(hemi, sun, sun.target);
 let world = null, D = null, ground = null, asphaltMat = null, lineMat = null, trackSize = 1000;
 
 function ribbon(tr, a, b, yOff, colorFn, mask) {
-  const pos = [], col = [], idx = [], c = new THREE.Color(), fa = typeof a === 'function' ? a : () => a, fb = typeof b === 'function' ? b : () => b;
+  const pos = [], col = [], idx = [], uv = [], c = new THREE.Color(), fa = typeof a === 'function' ? a : () => a, fb = typeof b === 'function' ? b : () => b;
   for (let i = 0; i < tr.n; i++) {
     const p = tr.P[i], nn = tr.N[i], A = fa(i), Bv = fb(i);
     pos.push(p.x + nn.x * A, p.y + yOff, p.z + nn.z * A, p.x + nn.x * Bv, p.y + yOff, p.z + nn.z * Bv);
+    uv.push(i * tr.ds / 9, A / 9, i * tr.ds / 9, Bv / 9);
     c.set(colorFn(i)); col.push(c.r, c.g, c.b, c.r, c.g, c.b);
   }
   const segs = tr.closed ? tr.n : tr.n - 1;
@@ -602,6 +623,7 @@ function ribbon(tr, a, b, yOff, colorFn, mask) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx); g.computeVertexNormals();
   return g;
 }
@@ -625,7 +647,7 @@ function labelSprite(code, color) {
   g.fillStyle = 'rgba(10,12,16,.85)'; g.beginPath(); g.moveTo(10, 4); g.lineTo(160, 4); g.lineTo(160, 60); g.lineTo(10, 60); g.closePath(); g.fill();
   g.fillStyle = color; g.fillRect(4, 4, 14, 56);
   g.fillStyle = '#fff'; g.font = '700 38px "Titillium Web", system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText(code, 30, 34);
-  const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
+  const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4; tex.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, sizeAttenuation: false, transparent: true }));
   sp.scale.set(.07, .027, 1); sp.position.y = 2.7; sp.renderOrder = 10; sp.center.set(.1, 0);
   return sp;
@@ -640,10 +662,99 @@ function makeCar(color) {
   yaw.userData.pitch = pitch;
   return yaw;
 }
+/* ---------- coche F1 detallado (geometrías compartidas, materiales por equipo) ---------- */
+const CARGEO = (() => {
+  const nonIdx = g => (g.index ? g.toNonIndexed() : g);
+  const T = (g, f) => { const m = new THREE.Matrix4(); f(m); g.applyMatrix4(m); return g; };
+  const at = (g, x, y, z, rx = 0, ry = 0, rz = 0) => { g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz))); g.translate(x, y, z); return g; };
+  const box = (w, h, d, x, y, z, rx, ry, rz) => at(new THREE.BoxGeometry(w, h, d), x, y, z, rx, ry, rz);
+  const cyl = (r1, r2, h, seg, x, y, z, rx, ry, rz) => at(new THREE.CylinderGeometry(r1, r2, h, seg), x, y, z, rx, ry, rz);
+  // fuselaje: perfil lateral extruido y estrechado hacia la nariz
+  const prof = new THREE.Shape([[2.95, .2], [2.2, .34], [1.25, .5], [.65, .6], [.25, .58], [-.05, 1.0], [-.55, .97], [-1.6, .62], [-2.3, .45], [-2.42, .3], [-2.42, .12], [2.9, .12]].map(p => new THREE.Vector2(p[0], p[1])));
+  const body = new THREE.ExtrudeGeometry(prof, { depth: .44, bevelEnabled: true, bevelThickness: .1, bevelSize: .07, bevelSegments: 3, curveSegments: 8 });
+  body.translate(0, 0, -.22);
+  { const p = body.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), k = x > 1.1 ? 1 - .55 * Math.min(1, (x - 1.1) / 1.85) : x < -1.7 ? 1 - .35 * Math.min(1, (-1.7 - x) / .7) : 1; p.setZ(i, p.getZ(i) * k); } body.computeVertexNormals(); }
+  // pontones con forma de botella
+  const podShape = new THREE.Shape([[.95, .32], [.88, .74], [.45, .8], [-.5, .72], [-1.35, .47], [-1.65, .3]].map(p => new THREE.Vector2(p[0], p[1])));
+  const podR = new THREE.ExtrudeGeometry(podShape, { depth: .4, bevelEnabled: true, bevelThickness: .07, bevelSize: .07, bevelSegments: 3, curveSegments: 6 });
+  podR.rotateX(Math.PI / 2); podR.translate(0, .56, 0);
+  const podL = podR.clone(); podL.scale(1, 1, -1);
+  // morro y cubierta: piezas de color secundario
+  const noseTip = box(.4, .14, .26, 2.82, .2, 0);
+  const fin = box(1.1, .32, .03, -1.55, .82, 0, 0, 0, -.25);
+  // piso, alerones y halo (fibra de carbono)
+  const floorShape = new THREE.Shape([[1.5, .2], [1.1, .62], [.6, .95], [-2.0, .95], [-2.3, .7], [-2.3, -.7], [-2.0, -.95], [.6, -.95], [1.1, -.62], [1.5, -.2]].map(p => new THREE.Vector2(p[0], p[1])));
+  const floor = new THREE.ExtrudeGeometry(floorShape, { depth: .035, bevelEnabled: false }); floor.rotateX(Math.PI / 2); floor.translate(0, .1, 0);
+  const halo = new THREE.TorusGeometry(.34, .035, 8, 28, Math.PI); halo.rotateX(Math.PI / 2); halo.rotateY(Math.PI / 2); halo.translate(.38, .84, 0);
+  const carbon = [floor, halo,
+    cyl(.03, .03, .26, 8, .74, .72, 0, 0, 0, .25),
+    box(.55, .035, 1.95, 3.08, .09, 0), box(.32, .03, 1.75, 2.98, .16, 0, 0, 0, .28), box(.26, .025, 1.6, 2.9, .22, 0, 0, 0, .45),
+    box(.5, .26, .03, 3.02, .17, .97), box(.5, .26, .03, 3.02, .17, -.97),
+    box(.46, .05, 1.02, -2.47, .86, 0, 0, 0, .08), box(.32, .04, 1.02, -2.62, .99, 0, 0, 0, -.45),
+    box(.3, .04, .8, -2.35, .42, 0, 0, 0, .1), box(.06, .45, .06, -2.42, .62, 0),
+    box(.12, .05, .05, .9, .7, .42), box(.12, .05, .05, .9, .7, -.42), // retrovisores
+    box(.25, .02, .02, .95, .66, .33), box(.25, .02, .02, .95, .66, -.33)
+  ];
+  // brazos de suspensión
+  for (const [x, z] of [[1.75, .8], [1.75, -.8], [-1.62, .78], [-1.62, -.78]]) {
+    const dz = z * .6, len = Math.hypot(dz, .1);
+    carbon.push(cyl(.018, .018, len + .1, 6, x + .08, .3, z * .7, Math.PI / 2, 0, 0), cyl(.018, .018, len + .1, 6, x - .08, .22, z * .7, Math.PI / 2, 0, 0));
+  }
+  const endplates = [box(.75, .78, .035, -2.5, .6, .52), box(.75, .78, .035, -2.5, .6, -.52)];
+  // ruedas: neumático + rin con colores por vértice
+  const wheelPos = [[1.75, .37, .8, .37, .38], [1.75, .37, -.8, .37, .38], [-1.62, .38, .78, .38, .44], [-1.62, .38, -.78, .38, .44]];
+  const tyres = [], stripes = [];
+  const paintV = (g, hex) => { const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+  for (const [x, y, z, r, w] of wheelPos) {
+    tyres.push(paintV(nonIdx(cyl(r, r, w, 36, x, y, z, Math.PI / 2, 0, 0)), 0x111111));
+    tyres.push(paintV(nonIdx(cyl(r * .62, r * .62, w + .012, 24, x, y, z, Math.PI / 2, 0, 0)), 0x6f7378));
+    tyres.push(paintV(nonIdx(cyl(r * .2, r * .2, w + .03, 12, x, y, z, Math.PI / 2, 0, 0)), 0x24262a));
+    const s1 = new THREE.TorusGeometry(r * .78, .014, 6, 36); s1.translate(x, y, z + Math.sign(z) * (w / 2 + .004)); stripes.push(s1);
+  }
+  const M = arr => mergeGeometries(arr.map(nonIdx), false);
+  return {
+    paint: M([body, podR, podL, ...endplates]),
+    accent: M([noseTip, fin, at(new THREE.SphereGeometry(.17, 16, 12), .34, .8, 0)]),
+    carbon: M(carbon),
+    tyres: mergeGeometries(tyres, false),
+    stripes: M(stripes),
+    tail: box(.05, .09, .18, -2.47, .5, 0),
+    numberPlane: (() => { const g = new THREE.PlaneGeometry(.46, .3); g.rotateX(-Math.PI / 2); g.rotateY(-Math.PI / 2); g.translate(2.0, .45, 0); return g; })()
+  };
+})();
+const CARMAT = { carbon: new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: .42, metalness: .35 }), tyre: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, metalness: .2 }) };
+function accentOf(hex) { const c = new THREE.Color(hex), hsl = {}; c.getHSL(hsl); return new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * .9), hsl.l > .55 ? hsl.l - .38 : Math.min(.92, hsl.l + .32)); }
+function numberTex(num, color) {
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 80; const g = cv.getContext('2d');
+  g.fillStyle = '#f4f4f4'; g.font = '900 64px "Titillium Web", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 6; g.strokeStyle = 'rgba(0,0,0,.55)'; g.strokeText(String(num), 64, 44); g.fillText(String(num), 64, 44);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function makeCarModel(c) {
+  const yaw = new THREE.Group(), pitch = new THREE.Group(); yaw.add(pitch);
+  const paint = new THREE.MeshPhysicalMaterial({ color: c.color, roughness: .32, metalness: .3, clearcoat: 1, clearcoatRoughness: .08 });
+  const accent = new THREE.MeshPhysicalMaterial({ color: accentOf(c.color), roughness: .35, metalness: .25, clearcoat: .8, clearcoatRoughness: .1 });
+  const stripe = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: .6 });
+  const mk = (g, m, sh) => { const o = new THREE.Mesh(g, m); o.castShadow = !!sh; o.receiveShadow = !!sh; pitch.add(o); return o; };
+  mk(CARGEO.paint, paint, 1); mk(CARGEO.accent, accent, 1); mk(CARGEO.carbon, CARMAT.carbon, 1); mk(CARGEO.tyres, CARMAT.tyre, 1); mk(CARGEO.stripes, stripe);
+  mk(CARGEO.tail, M.tail);
+  const np = new THREE.Mesh(CARGEO.numberPlane, new THREE.MeshBasicMaterial({ map: numberTex(c.num, c.color), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); pitch.add(np);
+  yaw.userData.pitch = pitch; yaw.userData.stripe = stripe; yaw.userData.comp = '';
+  return yaw;
+}
+function updateStripes() {
+  if (!D) return;
+  for (const c of D.cars) {
+    if (!c.obj || !c.vis) continue;
+    const st = stintAt(c, latest(c.laps, simT, 'n') || 1), k = st ? st.c : '';
+    if (c.obj.userData.comp !== k) { c.obj.userData.comp = k; c.obj.userData.stripe.color.set(k && TYRE[k] ? TYRE[k][0] : '#f2f2f2'); }
+  }
+}
+
 function checkerTex() {
   const cv = document.createElement('canvas'); cv.width = 64; cv.height = 16; const g = cv.getContext('2d');
   for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#111' : '#fff'; g.fillRect(i * 4, j * 4, 4, 4); }
-  const t = new THREE.CanvasTexture(cv); t.magFilter = THREE.NearestFilter; return t;
+  const t = new THREE.CanvasTexture(cv); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
 const cornerSprites = [];
@@ -651,7 +762,7 @@ function cornerSprite(t) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d');
   g.fillStyle = 'rgba(255,255,255,.92)'; g.beginPath(); g.arc(32, 32, 28, 0, 7); g.fill();
   g.fillStyle = '#111'; g.font = '700 ' + (t.length > 2 ? 22 : 28) + 'px "Titillium Web", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 32, 34);
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), sizeAttenuation: false, depthTest: true, transparent: true }));
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: Object.assign(new THREE.CanvasTexture(cv), { colorSpace: THREE.SRGBColorSpace }), sizeAttenuation: false, depthTest: true, transparent: true }));
   sp.scale.set(.03, .03, 1); return sp;
 }
 function buildWorld(data) {
@@ -664,8 +775,8 @@ function buildWorld(data) {
   trackSize = Math.max(x1 - x0, z1 - z0, 300);
   ground = new THREE.Mesh(new THREE.PlaneGeometry(trackSize * 14, trackSize * 14), new THREE.MeshStandardMaterial({ color: 0x3b5634, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2; ground.position.set((x0 + x1) / 2, minY - .8, (z0 + z1) / 2); ground.receiveShadow = true; world.add(ground);
-  const runMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
-  asphaltMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, metalness: 0, side: THREE.DoubleSide });
+  const runMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: grain, roughness: 1, side: THREE.DoubleSide });
+  asphaltMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: grain, roughness: .88, metalness: 0, side: THREE.DoubleSide });
   lineMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, side: THREE.DoubleSide, emissive: 0x000000 });
   world.userData = {};
   const add = (g, m) => { const o = new THREE.Mesh(g, m); o.receiveShadow = true; world.add(o); return o; };
@@ -675,7 +786,7 @@ function buildWorld(data) {
   world.userData.runoff = [
     add(ribbon(tr, i => -(wL(i) + 17), i => -(wL(i) + (kL[i] ? 1.5 : 0)), -.05, i => kL[i] ? GRAVEL : VERGE), runMat),
     add(ribbon(tr, i => wR(i) + (kR[i] ? 1.5 : 0), i => wR(i) + 17, -.05, i => kR[i] ? GRAVEL : VERGE), runMat)];
-  add(ribbon(tr, i => -wL(i), wR, 0, i => (i % 9 < 4) ? '#2b2d31' : '#2f3135'), asphaltMat);
+  add(ribbon(tr, i => -wL(i), wR, 0, i => (i % 9 < 4) ? '#3b3e44' : '#40434a'), asphaltMat);
   add(ribbon(tr, i => -wL(i), i => -wL(i) + .42, .02, () => '#e9e9e9'), lineMat);
   add(ribbon(tr, i => wR(i) - .42, wR, .02, () => '#e9e9e9'), lineMat);
   const kc = i => (i % 2) ? '#d21f1f' : '#f2f2f2';
@@ -711,7 +822,7 @@ function buildWorld(data) {
   gantry.position.set(p0.x, p0.y, p0.z); gantry.rotation.y = Math.atan2(-t0.z, t0.x); world.add(gantry);
   // coches
   for (const c of data.cars) {
-    c.obj = makeCar(c.color); c.lab = labelSprite(c.code, c.color); c.obj.add(c.lab);
+    c.obj = makeCarModel(c); c.lab = labelSprite(c.code, c.color); c.obj.add(c.lab);
     c.p = new THREE.Vector3(); c.f = new THREE.Vector3(1, 0, 0); c.vis = false;
     world.add(c.obj);
   }
@@ -754,6 +865,8 @@ function updateCars() {
     if (sample(c, simT + 250, tmpA) && sample(c, simT - 250, tmpB)) {
       tmpA.sub(tmpB); const h = Math.hypot(tmpA.x, tmpA.z);
       if (h > .6) { c.f.copy(tmpA).normalize(); c.obj.rotation.y = Math.atan2(-tmpA.z, tmpA.x); c.obj.userData.pitch.rotation.z = Math.atan2(tmpA.y, h); }
+      const spd = tmpA.length() / .5, dts = (simT - (c.lastT ?? simT)) / 1000;
+      if (dts > .03 && dts < 1) { c.acc = (c.acc || 0) * .7 + .3 * (spd - (c.spd || spd)) / dts; c.lastT = simT; c.spd = spd; } else if (!(dts > 0 && dts <= .03)) { c.lastT = simT; c.spd = spd; c.acc = 0; }
     }
     c.obj.position.copy(c.p);
     c.lab.visible = labelsOn && !(c === focus && /chase|tcam/.test(camMode === 'auto' ? autoSub : camMode));
@@ -906,7 +1019,7 @@ function racingLine(data, tr) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: .8 }));
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: .55, depthWrite: false }));
   m.userData.info = fl; return m;
 }
 
@@ -977,49 +1090,71 @@ function lightPoles(tr, prof) {
   const every = Math.max(1, Math.round(70 / tr.ds)), list = [];
   for (let i = 0; i < tr.n; i += every) { const side = (i / every) % 2 ? 1 : -1, o = side * ((side > 0 ? prof.wR[i] : prof.wL[i]) + 19); list.push([tr.P[i].x + tr.N[i].x * o, tr.P[i].y, tr.P[i].z + tr.N[i].z * o]); }
   const pole = new THREE.InstancedMesh(new THREE.BoxGeometry(.45, 18, .45), new THREE.MeshStandardMaterial({ color: 0x9aa1aa }), list.length);
-  const head = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, .9, 2.6), new THREE.MeshStandardMaterial({ color: 0xfff3d6, emissive: 0xfff3d6, emissiveIntensity: 2 }), list.length);
+  const head = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, .9, 2.6), new THREE.MeshStandardMaterial({ color: 0xfff3d6, emissive: 0xfff3d6, emissiveIntensity: 8 }), list.length);
   const m = new THREE.Matrix4();
   list.forEach((p, k) => { m.makeTranslation(p[0], p[1] + 9, p[2]); pole.setMatrixAt(k, m); m.makeTranslation(p[0], p[1] + 18.4, p[2]); head.setMatrixAt(k, m); });
   const g = new THREE.Group(); g.add(pole, head); return g;
 }
 const NIGHT = /lusail|qatar|las vegas|singapore|marina bay|sakhir|bahrain|jeddah|saudi|yas marina|abu dhabi/i;
 
-/* cielo en degradado */
-const skyMat = new THREE.ShaderMaterial({
-  uniforms: { top: { value: new THREE.Color(0x4a86c5) }, bottom: { value: new THREE.Color(0xcfe3f2) } },
+/* cielo físico de día, domo en degradado para noche y lluvia, estrellas y reflejos del entorno */
+const sky = new Sky(); sky.scale.setScalar(14000); scene.add(sky);
+const skyU = sky.material.uniforms;
+const domeMat = new THREE.ShaderMaterial({
+  uniforms: { top: { value: new THREE.Color(0x02040a) }, bottom: { value: new THREE.Color(0x0a1224) } },
   vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 vP; void main(){ float h = clamp(vP.y * 1.6 + .08, 0.0, 1.0); gl_FragColor = vec4(mix(bottom, top, pow(h, .7)), 1.0); }',
+  fragmentShader: ['uniform vec3 top; uniform vec3 bottom; varying vec3 vP;', 'void main(){ float h = clamp(vP.y * 1.6 + .08, 0.0, 1.0); gl_FragColor = vec4(mix(bottom, top, pow(h, .7)), 1.0);', '#include <tonemapping_fragment>', '#include <colorspace_fragment>', '}'].join('\n'),
   side: THREE.BackSide, depthWrite: false, fog: false
 });
-const skyDome = new THREE.Mesh(new THREE.SphereGeometry(15000, 32, 16), skyMat); skyDome.renderOrder = -1; scene.add(skyDome);
-const SKYTOP = { dia: 0x3f7fc4, atardecer: 0x4b3a6b, noche: 0x03050c, lluvia: 0x3c444d };
-
-/* calidad adaptativa */
-let quality = 'auto', pr = Math.min(devicePixelRatio || 1, 2), fpsN = 0, fpsT = performance.now();
-function setPR(v) { pr = Math.max(.6, Math.min(Math.min(devicePixelRatio || 1, 2), v)); renderer.setPixelRatio(pr); resize(); }
-function applyQuality() {
-  if (quality === 'alta') { setPR(2); sun.castShadow = true; }
-  if (quality === 'baja') { setPR(.75); sun.castShadow = false; }
-  if (quality === 'auto') { setPR(Math.min(devicePixelRatio || 1, 2)); sun.castShadow = true; }
+const dome = new THREE.Mesh(new THREE.SphereGeometry(13000, 32, 16), domeMat); dome.renderOrder = -1; scene.add(dome);
+const stars = (() => { const N = 1800, p = new Float32Array(N * 3); for (let i = 0; i < N; i++) { const th = Math.random() * 6.283, y = Math.random() * .95 + .05, r = Math.sqrt(1 - y * y); p.set([Math.cos(th) * r * 12000, y * 12000, Math.sin(th) * r * 12000], i * 3); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); return new THREE.Points(g, new THREE.PointsMaterial({ color: 0xdfe8ff, size: 1.6, sizeAttenuation: false, fog: false, transparent: true, opacity: .8 })); })();
+stars.visible = false; scene.add(stars);
+const pmrem = new THREE.PMREMGenerator(renderer); let envRT = null;
+function updateEnv() {
+  const es = new THREE.Scene(), src = sky.visible ? sky : dome, c = src.clone();
+  c.scale.setScalar(sky.visible ? 60 : 60 / 13000); es.add(c);
+  if (envRT) envRT.dispose();
+  envRT = pmrem.fromScene(es, .03, .1, 200); scene.environment = envRT.texture;
 }
+
+/* calidad: auto, ultra, alta, media, baja */
+const QL = {
+  ultra: { pr: 2, shadow: 4096, post: true, fx: 1 },
+  alta: { pr: 1.5, shadow: 2048, post: true, fx: 1 },
+  media: { pr: 1.25, shadow: 1024, post: false, fx: .5 },
+  baja: { pr: .85, shadow: 0, post: false, fx: 0 }
+};
+const ORDER = ['ultra', 'alta', 'media', 'baja'];
+const MOBILE = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
+let quality = 'auto', level = MOBILE ? 'media' : 'alta', pr = 1, fpsN = 0, fpsT = performance.now(), Q = QL[level];
+function setLevel(l) {
+  level = l; Q = QL[l];
+  pr = Math.min(devicePixelRatio || 1, Q.pr); renderer.setPixelRatio(pr); composer.setPixelRatio(pr);
+  sun.castShadow = Q.shadow > 0;
+  if (Q.shadow && sun.shadow.mapSize.x !== Q.shadow) { sun.shadow.mapSize.set(Q.shadow, Q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  resize();
+  const b = document.getElementById('qBtn'); if (b) b.textContent = quality === 'auto' ? 'Calidad auto (' + l + ')' : 'Calidad ' + l;
+}
+function applyQuality() { setLevel(quality === 'auto' ? (MOBILE ? 'media' : 'alta') : quality); }
 function tickQuality(now) {
   fpsN++;
-  if (now - fpsT < 2500) return;
+  if (now - fpsT < 3000) return;
   const fps = fpsN * 1000 / (now - fpsT); fpsN = 0; fpsT = now;
   if (quality !== 'auto' || document.hidden) return;
-  if (fps < 40 && pr > .7) setPR(pr - .25);
-  else if (fps < 28 && sun.castShadow) sun.castShadow = false;
-  else if (fps > 57 && pr < Math.min(devicePixelRatio || 1, 2)) setPR(pr + .25);
+  const i = ORDER.indexOf(level);
+  if (fps < 38 && i < ORDER.length - 1) setLevel(ORDER[i + 1]);
+  else if (fps > 58 && i > (MOBILE ? 2 : 1)) setLevel(ORDER[i - 1]);
 }
+function renderFrame() { if (Q.post) composer.render(); else renderer.render(scene, camera); }
 
 /* capas visibles */
 const layers = { line: true, env: true, map: true, labels: true };
-const QNAME = { auto: 'Calidad auto', alta: 'Calidad alta', baja: 'Calidad baja' };
+
 $('cams').insertAdjacentHTML('beforeend', '<div class="lbl">Capas</div><div class="lay">' + [['line', 'Trazada'], ['env', 'Entorno'], ['map', 'Mapa'], ['labels', 'Etiquetas']].map(([k, l]) => `<button class="chip on" data-layer="${k}">${l}</button>`).join('') + '</div><button class="chip" id="qBtn">Calidad auto</button>');
 $('cams').addEventListener('click', e => {
   const b = e.target.closest('[data-layer]');
   if (b) { const k = b.dataset.layer; layers[k] = !layers[k]; b.classList.toggle('on', layers[k]); applyLayers(); return; }
-  if (e.target.id === 'qBtn') { quality = { auto: 'alta', alta: 'baja', baja: 'auto' }[quality]; e.target.textContent = QNAME[quality]; applyQuality(); }
+  if (e.target.id === 'qBtn') { quality = { auto: 'ultra', ultra: 'alta', alta: 'media', media: 'baja', baja: 'auto' }[quality]; applyQuality(); }
 });
 function applyLayers() {
   labelsOn = layers.labels;
@@ -1146,6 +1281,9 @@ async function addOSM(data, tr, prof, minY) {
   // altura del terreno: la del punto de pista más cercano (muestreo grueso)
   const samp = []; for (let i = 0; i < tr.n; i += 8) samp.push(tr.P[i]);
   const groundY = (x, z) => { let b = 1e12, y = minY; for (const p of samp) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < b) { b = d; y = p.y; } } return y - .3; };
+  const terr = await addSatellite(data, geo, P, tf, minY, tr, prof);
+  if (D !== data) return;
+  const groundAt = terr && terr.heightAt ? (x, z) => terr.heightAt(x, z) - .05 : groundY;
   const near = nearIndex(tr), B = boxBatch(), F = boxBatch(), trees = [];
   let nb = 0;
   for (const [k, ll, h] of osm.ways) {
@@ -1158,18 +1296,18 @@ async function addOSM(data, tr, prof, minY) {
     // solo el entorno cercano a la pista (en ciudades OSM trae miles de edificios)
     let dmin = 1e12; for (const p of samp) { const d = (p.x - cx) ** 2 + (p.z - cz) ** 2; if (d < dmin) dmin = d; }
     if (dmin > (k === 'wood' || k === 'water' ? 1500 : 650) ** 2) continue;
-    const y = groundY(cx, cz);
+    const y = groundAt(cx, cz);
     try {
       if (k === 'bld' || k === 'stand') {
         if (nb++ > 5000) continue;
         const hh = h || (k === 'stand' ? 14 : 8 + (Math.abs(Math.round(cx * 7 + cz * 3)) % 5));
         B.poly(ring, y, hh, k === 'stand' ? '#8f9aa6' : BLD[Math.abs(Math.round(cx + cz)) % BLD.length], k === 'stand' ? SEATS[Math.abs(Math.round(cx)) % SEATS.length] : '#9b958c');
-      } else if (k === 'water') F.flat(ring, y + .1, '#2f6f9f');
+      } else if (k === 'water') { if (!terr) F.flat(ring, y + .1, '#2f6f9f'); }
       else if (k === 'wood') {
-        F.flat(ring, y + .08, '#2f4a2a');
+        if (!terr) F.flat(ring, y + .08, '#2f4a2a');
         let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const p of ring) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
         const want = Math.min(600, (x1 - x0) * (z1 - z0) / 180);
-        for (let t = 0; t < want * 2 && trees.length < 5000; t++) { const x = x0 + Math.random() * (x1 - x0), z = z0 + Math.random() * (z1 - z0); if (pointIn(ring, x, z)) { const rr = near(x, z); if (rr.i < 0 || rr.d > 18) trees.push([x, y, z, 6 + Math.random() * 7]); } }
+        for (let t = 0; t < want * 2 && trees.length < 5000; t++) { const x = x0 + Math.random() * (x1 - x0), z = z0 + Math.random() * (z1 - z0); if (pointIn(ring, x, z)) { const rr = near(x, z); if (rr.i < 0 || rr.d > 18) trees.push([x, groundAt(x, z), z, 6 + Math.random() * 7]); } }
       }
     } catch (e) { /* polígono raro: se omite */ }
   }
@@ -1183,7 +1321,6 @@ async function addOSM(data, tr, prof, minY) {
     g.add(im);
   }
   world.add(g); world.userData.osm = g; world.userData.osmBuildings = nb > 5;
-  await addSatellite(data, geo, P, tf, minY);
   applyLayers();
 }
 
@@ -1193,47 +1330,145 @@ function lon2t(lon, z) { return (lon + 180) / 360 * 2 ** z; }
 function lat2t(lat, z) { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z; }
 function t2lon(x, z) { return x / 2 ** z * 360 - 180; }
 function t2lat(y, z) { const n = Math.PI - 2 * Math.PI * y / 2 ** z; return 180 / Math.PI * Math.atan(.5 * (Math.exp(n) - Math.exp(-n))); }
-async function addSatellite(data, geo, P, tf, minY) {
-  // límites de la pista en lat/lon, con margen
+const DEM = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+function loadTiles(url, z, X0, X1, Y0, Y1, px) {
+  const nx = X1 - X0 + 1, ny = Y1 - Y0 + 1, cv = document.createElement('canvas'); cv.width = nx * px; cv.height = ny * px;
+  const ctx = cv.getContext('2d', { willReadFrequently: true }), jobs = [];
+  for (let x = X0; x <= X1; x++) for (let y = Y0; y <= Y1; y++) jobs.push(new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { ctx.drawImage(im, (x - X0) * px, (y - Y0) * px, px, px); res(1); }; im.onerror = () => res(0); im.src = url(z, x, y); }));
+  return Promise.all(jobs).then(r => ({ cv, ctx, ok: r.reduce((a, b) => a + b, 0) / jobs.length }));
+}
+// suelo satelital sobre el relieve real (Terrarium); devuelve la altura del terreno en coordenadas del mundo
+async function addSatellite(data, geo, P, tf, minY, tr, prof) {
+  const kx = 111320 * Math.cos(geo.lat * Math.PI / 180), ky = 110540, c0 = Math.cos(tf.th), s0 = Math.sin(tf.th);
+  const toLL = (x, z) => { const dx = x - tf.tx, dz = z - tf.tz, qx = tf.s * (c0 * dx - s0 * dz), qz = tf.s * (s0 * dx + c0 * dz); return [geo.lat - qz / ky, geo.lon + qx / kx]; };
   let la0 = Infinity, la1 = -Infinity, lo0 = Infinity, lo1 = -Infinity;
-  const kx = 111320 * Math.cos(geo.lat * Math.PI / 180), ky = 110540;
-  for (let i = 0; i < data.track.n; i += 10) {
-    const p = data.track.P[i], c = Math.cos(tf.th), s = Math.sin(tf.th), dx = p.x - tf.tx, dz = p.z - tf.tz;
-    const q = { x: tf.s * (c * dx - s * dz), z: tf.s * (s * dx + c * dz) };
-    const lat = geo.lat - q.z / ky, lon = geo.lon + q.x / kx;
-    la0 = Math.min(la0, lat); la1 = Math.max(la1, lat); lo0 = Math.min(lo0, lon); lo1 = Math.max(lo1, lon);
-  }
-  const mLat = 700 / ky, mLon = 700 / kx; la0 -= mLat; la1 += mLat; lo0 -= mLon; lo1 += mLon;
+  for (let i = 0; i < tr.n; i += 10) { const [lat, lon] = toLL(tr.P[i].x, tr.P[i].z); la0 = Math.min(la0, lat); la1 = Math.max(la1, lat); lo0 = Math.min(lo0, lon); lo1 = Math.max(lo1, lon); }
+  const mLat = 900 / ky, mLon = 900 / kx; la0 -= mLat; la1 += mLat; lo0 -= mLon; lo1 += mLon;
   let z = 17, X0, X1, Y0, Y1;
   for (; z > 12; z--) { X0 = Math.floor(lon2t(lo0, z)); X1 = Math.floor(lon2t(lo1, z)); Y0 = Math.floor(lat2t(la1, z)); Y1 = Math.floor(lat2t(la0, z)); if ((X1 - X0 + 1) * (Y1 - Y0 + 1) <= 64) break; }
   const nx = X1 - X0 + 1, ny = Y1 - Y0 + 1, px = Math.min(256, Math.floor(4096 / Math.max(nx, ny)));
-  const cv = document.createElement('canvas'); cv.width = nx * px; cv.height = ny * px;
-  const ctx = cv.getContext('2d');
-  const jobs = [];
-  for (let x = X0; x <= X1; x++) for (let y = Y0; y <= Y1; y++) jobs.push(new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { ctx.drawImage(im, (x - X0) * px, (y - Y0) * px, px, px); res(1); }; im.onerror = () => res(0); im.src = TILE(z, x, y); }));
-  const ok = (await Promise.all(jobs)).reduce((a, b) => a + b, 0);
-  if (D !== data || ok < jobs.length * .6) return;
-  let tex; try { tex = new THREE.CanvasTexture(cv); } catch (e) { return; }
-  tex.anisotropy = 8;
-  // esquinas del mosaico en el mundo
-  const corner = (tx, ty) => tf.toWorld(P([t2lat(ty, z), t2lon(tx, z)]));
-  const nw = corner(X0, Y0), ne = corner(X1 + 1, Y0), se = corner(X1 + 1, Y1 + 1), sw = corner(X0, Y1 + 1), y = minY - .35;
+  // relieve: Terrarium a zoom 13-14 sobre el mismo rectángulo
+  const zt = Math.min(14, z - 2), sc = 2 ** (z - zt);
+  const TX0 = Math.floor(X0 / sc), TX1 = Math.floor((X1 + 1 - 1e-9) / sc), TY0 = Math.floor(Y0 / sc), TY1 = Math.floor((Y1 + 1 - 1e-9) / sc);
+  const [img, dem] = await Promise.all([loadTiles(TILE, z, X0, X1, Y0, Y1, px), loadTiles(DEM, zt, TX0, TX1, TY0, TY1, 256)]);
+  if (D !== data || img.ok < .6) return null;
+  let H = null;
+  if (dem.ok > .9) { try { H = dem.ctx.getImageData(0, 0, dem.cv.width, dem.cv.height).data; } catch (e) { H = null; } }
+  const hLL = (lat, lon) => {
+    if (!H) return 0;
+    const fx = (lon2t(lon, zt) - TX0) * 256, fy = (lat2t(lat, zt) - TY0) * 256, W = dem.cv.width, Hh = dem.cv.height;
+    const x = Math.max(0, Math.min(W - 2, fx)), y = Math.max(0, Math.min(Hh - 2, fy)), i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j;
+    const at = (a, b) => { const k = (b * W + a) * 4; return H[k] * 256 + H[k + 1] + H[k + 2] / 256 - 32768; };
+    return at(i, j) * (1 - u) * (1 - v) + at(i + 1, j) * u * (1 - v) + at(i, j + 1) * (1 - u) * v + at(i + 1, j + 1) * u * v;
+  };
+  // desfase: que el terreno coincida en promedio con la altura de la pista
+  const diffs = []; for (let i = 0; i < tr.n; i += 6) { const [lat, lon] = toLL(tr.P[i].x, tr.P[i].z); diffs.push(tr.P[i].y - hLL(lat, lon)); }
+  diffs.sort((a, b) => a - b); const off = H ? diffs[diffs.length >> 1] : minY;
+  const near = nearIndex(tr);
+  const heightAt = (x, z2) => { const [lat, lon] = toLL(x, z2); return hLL(lat, lon) + off; };
+  // malla del terreno con la foto satelital encima, hundida bajo la pista
+  const N = level === 'ultra' ? 260 : level === 'alta' ? 190 : 120, pos = new Float32Array((N + 1) * (N + 1) * 3), uv = new Float32Array((N + 1) * (N + 1) * 2), idx = [];
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+    const tx = X0 + nx * i / N, ty = Y0 + ny * j / N, lat = t2lat(ty, z), lon = t2lon(tx, z), w = tf.toWorld(P([lat, lon]));
+    let y = hLL(lat, lon) + off;
+    const r = near(w.x, w.z);
+    if (r.i >= 0) { const ty2 = tr.P[r.i].y - .45, edge = Math.max(prof.wL[r.i], prof.wR[r.i]) + 18; y = r.d < edge ? Math.min(y, ty2) : Math.min(y, ty2 + (r.d - edge) * .35); }
+    const k = j * (N + 1) + i; pos.set([w.x, y, w.z], k * 3); uv.set([i / N, 1 - j / N], k * 2);
+    if (i < N && j < N) { const a = k, b = k + 1, c2 = k + N + 1, d = k + N + 2; idx.push(a, c2, b, b, c2, d); }
+  }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute([nw.x, y, nw.z, ne.x, y, ne.z, se.x, y, se.z, sw.x, y, sw.z], 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2));
-  g.setIndex([0, 2, 1, 0, 3, 2]); g.computeVertexNormals();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  const tex = new THREE.CanvasTexture(img.cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
-  if (ground) ground.visible = false;
   m.receiveShadow = true; world.add(m); world.userData.sat = m;
+  if (ground) ground.visible = false;
+  console.info('Terreno:', H ? 'relieve real, desnivel ' + Math.round(Math.max(...diffs) - Math.min(...diffs)) + ' m' : 'plano (sin datos de relieve)');
+  return { heightAt: H ? heightAt : null };
+}
+
+/* ---------- efectos: chispas, agua levantada y humo de bloqueo ---------- */
+function makeFX(N, additive) {
+  const g = new THREE.BufferGeometry();
+  const pos = new Float32Array(N * 3), col = new Float32Array(N * 3), size = new Float32Array(N), alpha = new Float32Array(N);
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('aSize', new THREE.BufferAttribute(size, 1)); g.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uScale: { value: 1 } },
+    vertexShader: 'attribute vec3 aColor; attribute float aSize; attribute float aAlpha; varying vec3 vC; varying float vA; uniform float uScale; void main(){ vC = aColor; vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = aSize * uScale / max(.1, -mv.z); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: ['varying vec3 vC; varying float vA;', 'void main(){ vec2 d = gl_PointCoord - .5; float r = length(d); if (r > .5) discard; float a = vA * (1.0 - smoothstep(.15, .5, r));', 'gl_FragColor = vec4(vC, a);', '#include <tonemapping_fragment>', '#include <colorspace_fragment>', '}'].join('\n'),
+    transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending
+  });
+  const pts = new THREE.Points(g, mat); pts.frustumCulled = false; scene.add(pts);
+  const st = { N, pos, col, size, alpha, vel: new Float32Array(N * 3), life: new Float32Array(N), max: new Float32Array(N), grow: new Float32Array(N), a0: new Float32Array(N), grav: new Float32Array(N), drag: new Float32Array(N), next: 0, g, mat, pts };
+  return st;
+}
+const FX = { add: makeFX(1600, true), soft: makeFX(2600, false) };
+function emit(S, p, v, life, sz, grow, c, a, grav, drag) {
+  const i = S.next; S.next = (S.next + 1) % S.N;
+  S.pos.set([p.x, p.y, p.z], i * 3); S.vel.set([v.x, v.y, v.z], i * 3); S.col.set(c, i * 3);
+  S.life[i] = life; S.max[i] = life; S.size[i] = sz; S.grow[i] = grow; S.a0[i] = a; S.alpha[i] = a; S.grav[i] = grav; S.drag[i] = drag;
+}
+function stepFX(S, dt) {
+  for (let i = 0; i < S.N; i++) {
+    if (S.life[i] <= 0) { if (S.alpha[i]) S.alpha[i] = 0; continue; }
+    S.life[i] -= dt; const k = i * 3, dr = Math.max(0, 1 - S.drag[i] * dt);
+    S.vel[k] *= dr; S.vel[k + 1] = S.vel[k + 1] * dr - S.grav[i] * dt; S.vel[k + 2] *= dr;
+    S.pos[k] += S.vel[k] * dt; S.pos[k + 1] += S.vel[k + 1] * dt; S.pos[k + 2] += S.vel[k + 2] * dt;
+    S.size[i] += S.grow[i] * dt; S.alpha[i] = S.a0[i] * Math.max(0, S.life[i] / S.max[i]);
+  }
+  const g = S.g.attributes; g.position.needsUpdate = g.aSize.needsUpdate = g.aAlpha.needsUpdate = g.aColor.needsUpdate = true;
+}
+const fxP = new THREE.Vector3(), fxV = new THREE.Vector3(), fxL = new THREE.Vector3();
+function updateFX(dt, simDt) {
+  const on = Q.fx > 0 && layers.env;
+  FX.add.pts.visible = FX.soft.pts.visible = on;
+  if (!on || !D) return;
+  const sc = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+  FX.add.mat.uniforms.uScale.value = FX.soft.mat.uniforms.uScale.value = sc;
+  if (simDt > 0 && simDt < 1) {
+    const night = $('sky').value === 'noche';
+    for (const c of D.cars) {
+      if (!c.vis || c.p.distanceTo(camera.position) > 220) continue;
+      c.obj.updateMatrixWorld();
+      const spd = c.spd || 0, f = c.f;
+      // chispas del piso a alta velocidad (más visibles de noche)
+      if (spd > 72 && Math.random() < (night ? .5 : .25) * Q.fx * simDt * 30) {
+        const n = 2 + Math.floor(Math.random() * 4);
+        for (let k = 0; k < n; k++) {
+          fxL.set(-1.9 - Math.random() * .4, .06, (Math.random() - .5) * 1.1); c.obj.localToWorld(fxP.copy(fxL));
+          fxV.copy(f).multiplyScalar(spd * (.55 + Math.random() * .25)).add(fxL.set((Math.random() - .5) * 6, 1 + Math.random() * 3.5, (Math.random() - .5) * 6));
+          emit(FX.add, fxP, fxV, .18 + Math.random() * .3, .09, 0, [7, 3.4, .9], 1, 9.8, .6);
+        }
+      }
+      // agua levantada en lluvia
+      if (rainOn && spd > 15) {
+        const n = Math.min(3, Math.ceil(spd / 40 * 1.5 * Q.fx * Math.min(simDt, .05) * 60));
+        for (let k = 0; k < n; k++) {
+          const side = Math.random() < .5 ? -.8 : .8;
+          fxL.set(-1.8 - Math.random() * .6, .25 + Math.random() * .3, side + (Math.random() - .5) * .3); c.obj.localToWorld(fxP.copy(fxL));
+          fxV.copy(f).multiplyScalar(spd * (.55 + Math.random() * .2)).add(fxL.set((Math.random() - .5) * 2.5, 1.2 + Math.random() * 1.8, (Math.random() - .5) * 2.5));
+          emit(FX.soft, fxP, fxV, .45 + Math.random() * .4, .5, 2.4, [.8, .83, .88], .1, 2.5, 2.6);
+        }
+      }
+      // humo al bloquear rueda en frenadas fuertes
+      if ((c.acc || 0) < -38 && spd > 25 && Math.random() < .35 * Q.fx) {
+        const side = Math.random() < .5 ? -.8 : .8;
+        fxL.set(1.75, .25, side); c.obj.localToWorld(fxP.copy(fxL));
+        fxV.copy(f).multiplyScalar(spd * .6).add(fxL.set((Math.random() - .5) * 1.5, .8 + Math.random(), (Math.random() - .5) * 1.5));
+        emit(FX.soft, fxP, fxV, 1.4 + Math.random(), .7, 2.6, [.78, .78, .8], .45, -.2, 1.6);
+      }
+    }
+  }
+  stepFX(FX.add, dt); stepFX(FX.soft, dt);
 }
 
 /* ---------- ambiente ---------- */
 const sunDir = new THREE.Vector3();
 const SKY = {
-  dia: { bg: 0x8db6db, hs: 0xd6ebff, hg: 0x4b5a3c, hi: .95, sc: 0xfff2dc, si: 1.5, dir: [.5, 1, .35], fog: 2.6, gr: 0x3b5634, rain: false, lines: 0 },
-  atardecer: { bg: 0xe3895a, hs: 0xffb88a, hg: 0x3d2a2e, hi: .7, sc: 0xff9a4d, si: 1.35, dir: [1, .28, .15], fog: 2.4, gr: 0x34452c, rain: false, lines: 0 },
-  noche: { bg: 0x070b16, hs: 0x31406a, hg: 0x0b0b12, hi: .42, sc: 0xa8bbff, si: .45, dir: [-.3, 1, .5], fog: 1.8, gr: 0x101a12, rain: false, lines: .5 },
-  lluvia: { bg: 0x5c6670, hs: 0xa5b0bb, hg: 0x33373a, hi: .85, sc: 0xdfe6ee, si: .45, dir: [.2, 1, .3], fog: .8, gr: 0x2f4430, rain: true, lines: 0 }
+  dia: { sky: { turbidity: 2.2, rayleigh: 1.0, mie: .004, el: 48, az: 140 }, fog: 0xa9c3db, fogK: 2.8, hs: 0xcfe3ff, hg: 0x4b5a3c, hi: .35, sc: 0xfff3e2, si: 2.3, exp: .75, gr: 0x3b5634, rain: false, lines: 0 },
+  atardecer: { sky: { turbidity: 6, rayleigh: 2.4, mie: .01, el: 9, az: 255 }, fog: 0xc98a66, fogK: 2.3, hs: 0xffc49a, hg: 0x4a3a3e, hi: .5, sc: 0xffae6a, si: 2.8, exp: .85, gr: 0x34452c, rain: false, lines: 0 },
+  noche: { dome: [0x02040a, 0x0b1426], fog: 0x0b1426, fogK: 1.8, hs: 0x31406a, hg: 0x0b0b12, hi: .4, sc: 0xa8bbff, si: .6, dir: [-.3, 1, .5], exp: 1, gr: 0x101a12, rain: false, lines: .5 },
+  lluvia: { dome: [0x3b434c, 0x8a949e], fog: 0x7d8791, fogK: .8, hs: 0xa5b0bb, hg: 0x33373a, hi: .7, sc: 0xdfe6ee, si: .7, dir: [.2, 1, .3], exp: .9, gr: 0x2f4430, rain: true, lines: 0 }
 };
 let rain = null, rainOn = false;
 function makeRain() {
@@ -1245,16 +1480,25 @@ function makeRain() {
 }
 function applySky(k) {
   const s = SKY[k];
-  scene.background = new THREE.Color(s.bg);
-  skyMat.uniforms.top.value.set(SKYTOP[k]); skyMat.uniforms.bottom.value.set(s.bg);
-  scene.fog = new THREE.Fog(s.bg, s.rain ? 30 : trackSize * .5, Math.max(400, trackSize * s.fog));
+  if (s.sky) {
+    sky.visible = true; dome.visible = false;
+    skyU.turbidity.value = s.sky.turbidity; skyU.rayleigh.value = s.sky.rayleigh; skyU.mieCoefficient.value = s.sky.mie; skyU.mieDirectionalG.value = .8;
+    sunDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - s.sky.el), THREE.MathUtils.degToRad(s.sky.az)); skyU.sunPosition.value.copy(sunDir);
+  } else {
+    sky.visible = false; dome.visible = true; domeMat.uniforms.top.value.set(s.dome[0]); domeMat.uniforms.bottom.value.set(s.dome[1]);
+    sunDir.set(...s.dir).normalize();
+  }
+  stars.visible = k === 'noche';
+  scene.background = new THREE.Color(s.fog);
+  scene.fog = new THREE.Fog(s.fog, s.rain ? 30 : trackSize * .9, Math.max(400, trackSize * (s.fogK + 1)));
   hemi.color.set(s.hs); hemi.groundColor.set(s.hg); hemi.intensity = s.hi;
-  sun.color.set(s.sc); sun.intensity = s.si; sunDir.set(...s.dir).normalize();
+  sun.color.set(s.sc); sun.intensity = s.si; renderer.toneMappingExposure = s.exp;
   if (ground) ground.material.color.set(s.gr);
-  if (asphaltMat) { asphaltMat.roughness = s.rain ? .25 : .85; asphaltMat.metalness = s.rain ? .35 : 0; asphaltMat.color.set(s.rain ? 0xc4cad0 : 0xffffff); }
+  if (asphaltMat) { asphaltMat.roughness = s.rain ? .12 : .88; asphaltMat.metalness = s.rain ? .15 : 0; asphaltMat.color.set(s.rain ? 0x9aa0a8 : 0xffffff); }
   if (lineMat) lineMat.emissive.setRGB(s.lines, s.lines, s.lines);
-  M.tail.emissiveIntensity = k === 'noche' || k === 'lluvia' ? 3 : 1.2;
-  if (k === 'noche' && D && D.night) { hemi.color.set(0xfff1dc); hemi.groundColor.set(0x2a2a30); hemi.intensity = .95; sun.intensity = .55; sun.color.set(0xfff1dc); if (lineMat) lineMat.emissive.setRGB(.15, .15, .15); }
+  M.tail.emissiveIntensity = k === 'noche' || k === 'lluvia' ? 6 : 2;
+  if (k === 'noche' && D && D.night) { hemi.color.set(0xfff1dc); hemi.groundColor.set(0x2a2a30); hemi.intensity = 1.1; sun.intensity = 1.6; sun.color.set(0xfff1dc); sunDir.set(.15, 1, .1).normalize(); if (lineMat) lineMat.emissive.setRGB(.1, .1, .1); }
+  updateEnv(); scene.environmentIntensity = s.sky ? .55 : k === 'noche' ? (D && D.night ? .5 : .25) : .7;
   rainOn = s.rain; if (rainOn && !rain) makeRain(); if (rain) rain.visible = rainOn;
 }
 function updateRain(dt) {
@@ -1303,6 +1547,7 @@ function updateUI(force) {
   const html = st.map((s, i) => `<li data-n="${s.c.num}" class="${s.c === focus ? 'on' : ''} ${s.out ? 'out' : ''}"><span class="p">${i + 1}</span><i class="bar" style="background:${s.c.color}"></i><span class="n">${s.c.code}</span>${tyreDot(s.c, s.lap)}<span class="l">${s.out ? 'sin datos' : inPit(s.c) ? 'PIT' : colTxt(s, i)}</span></li>`).join('');
   if (html !== lastRows || force) { $('rows').innerHTML = html; lastRows = html; }
   if (focus !== marksFocus || force) { marksFocus = focus; drawMarks(); }
+  updateStripes();
   replayRc();
   if (focus) {
     const f = $('focus'), pos = st.findIndex(s => s.c === focus) + 1;
@@ -1805,23 +2050,24 @@ function startLive(url) {
 }
 
 /* ---------- bucle ---------- */
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); bloom.resolution.set(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 const ro = new ResizeObserver(resize); ro.observe(document.body); resize();
-let last = performance.now(), lastUI = 0, lastHud = 0;
+let last = performance.now(), lastUI = 0, lastHud = 0, lastSim = 0;
 function frame(now) {
   const dt = Math.min(.1, (now - last) / 1000); last = now;
   if (D) {
     if (D.live) simT = liveSimT();
     else if (playing && !scrubbing) { simT += dt * 1000 * speed; if (simT >= D.duration) { simT = D.duration; playing = false; setPlayIcon(); } }
     updateCars(); updateCamera(dt); updateRain(dt);
+    updateFX(dt, (simT - lastSim) / 1000); lastSim = simT;
     if (now - lastUI > 220) { lastUI = now; updateUI(); }
     if (now - lastHud > 70) { lastHud = now; updateHUD(); }
   }
-  renderer.render(scene, camera);
+  renderFrame();
   tickQuality(now);
   requestAnimationFrame(frame);
 }
-setPlayIcon(); setCam('libre'); applySky('dia');
+setPlayIcon(); setCam('libre'); applyQuality(); applySky('dia');
 startDemo();
 requestAnimationFrame(frame);
 window.__rebufo = { get D() { return D; }, setCam, get simT() { return simT; }, set simT(v) { simT = v; } };

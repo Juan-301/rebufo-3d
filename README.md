@@ -29,7 +29,11 @@ OpenF1 bloquea su acceso gratis, incluidas las sesiones pasadas, desde 30 minuto
 - Pista reconstruida con los datos: ancho por tramo, pianos y grava donde se usan, y la trazada de la vuelta rápida coloreada por aceleración.
 - Muros, edificio de boxes y tribuna; torres de luz en las carreras nocturnas.
 - Entorno real de OpenStreetMap (edificios, tribunas, agua, bosques) y suelo satelital, alineados con la pista.
-- Capas que se pueden apagar (trazada, entorno, mapa, etiquetas) y calidad automática, alta o baja.
+- Relieve real del terreno (Terrarium) con la foto satelital encima y la pista hundida en él.
+- Coches F1 detallados con la decoración de cada equipo, número del piloto y franja del compuesto en las ruedas.
+- Cielo físico con sol, estrellas de noche, reflejos del entorno en la pintura, bloom en luces y tone mapping de cine.
+- Chispas a alta velocidad, agua levantada en lluvia y humo al bloquear rueda.
+- Capas que se pueden apagar (trazada, entorno, mapa, etiquetas) y calidad auto, ultra, alta, media o baja.
 
 **Panel de análisis**
 - Ritmo: tiempo por vuelta de los pilotos elegidos, con mejor vuelta, media limpia y última.
@@ -43,7 +47,7 @@ Tocar un punto, un stint o un mensaje lleva la repetición a ese momento.
 ## Arquitectura
 
 ```
-index.html          App completa (Three.js r128 desde cdnjs, sin build)
+index.html          App completa (Three.js r170 por import map desde jsDelivr, sin build)
 api/openf1.js       Proxy de OpenF1 en Vercel: evita CORS, reintenta errores 5xx,
                     compacta location/car_data (c=1) y cachea en el CDN
 api/circuit.js      Proxy de MultiViewer para el trazado y los números de curva
