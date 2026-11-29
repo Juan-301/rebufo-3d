@@ -2053,8 +2053,9 @@ function startLive(url) {
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); bloom.resolution.set(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 const ro = new ResizeObserver(resize); ro.observe(document.body); resize();
 let last = performance.now(), lastUI = 0, lastHud = 0, lastSim = 0;
+const perf = { upd: 0, ren: 0, n: 0 };
 function frame(now) {
-  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  const dt = Math.min(.1, (now - last) / 1000); last = now; const p0 = performance.now();
   if (D) {
     if (D.live) simT = liveSimT();
     else if (playing && !scrubbing) { simT += dt * 1000 * speed; if (simT >= D.duration) { simT = D.duration; playing = false; setPlayIcon(); } }
@@ -2063,14 +2064,15 @@ function frame(now) {
     if (now - lastUI > 220) { lastUI = now; updateUI(); }
     if (now - lastHud > 70) { lastHud = now; updateHUD(); }
   }
-  renderFrame();
+  const p1 = performance.now(); renderFrame(); const p2 = performance.now();
+  perf.upd += p1 - p0; perf.ren += p2 - p1; perf.n++;
   tickQuality(now);
   requestAnimationFrame(frame);
 }
 setPlayIcon(); setCam('libre'); applyQuality(); applySky('dia');
 startDemo();
 requestAnimationFrame(frame);
-window.__rebufo = { get D() { return D; }, setCam, get simT() { return simT; }, set simT(v) { simT = v; } };
+window.__rebufo = { perf, renderer, get D() { return D; }, setCam, get simT() { return simT; }, set simT(v) { simT = v; } };
 }
 </script>
 </body>
