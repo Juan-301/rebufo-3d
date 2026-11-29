@@ -1,6 +1,6 @@
 // Proxy de OpenStreetMap (Overpass) para el entorno de cada circuito.
 // Uso: /api/osm?lat=<lat>&lon=<lon>. Devuelve {ways: [[tipo, [[lat,lon],...], altura?], ...]} y se cachea 30 días.
-const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
 
 function query(lat, lon, ping) {
   const dl = 0.027, dn = 0.027 / Math.cos(lat * Math.PI / 180);
@@ -11,8 +11,9 @@ function query(lat, lon, ping) {
 async function ask(url, body, ms) {
   const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), ms);
   try {
-    const r = await fetch(url, { method: 'POST', body, signal: ctl.signal, headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'rebufo-3d (+https://rebufo-beta.vercel.app)' } });
-    if (!r.ok) throw new Error(url + ' ' + r.status);
+    // GET con la consulta en la URL: algunos servidores rechazan POST desde la nube
+    const r = await fetch(url + '?' + body, { signal: ctl.signal, headers: { accept: '*/*', 'user-agent': 'Mozilla/5.0 (compatible; rebufo-3d/1.0; +https://rebufo-beta.vercel.app)' } });
+    if (!r.ok) throw new Error(url.split('/')[2] + ' ' + r.status + ' ' + (await r.text()).slice(0, 80).replace(/\s+/g, ' '));
     return await r.json();
   } finally { clearTimeout(to); }
 }
@@ -44,7 +45,7 @@ export default async function handler(req, res) {
   const body = 'data=' + encodeURIComponent(query(lat, lon, ping));
   try {
     // se consulta a todos los servidores a la vez y gana el primero que responda bien
-    const j = await Promise.any(SERVERS.map(u => ask(u, body, 50000)));
+    const j = await Promise.any(SERVERS.map(u => ask(u, body, ping ? 20000 : 50000)));
     res.setHeader('cache-control', ping ? 'no-store' : 's-maxage=2592000, stale-while-revalidate=2592000');
     res.status(200).json(ping ? { ok: true, n: (j.elements || []).length } : compact(j));
   } catch (e) {
