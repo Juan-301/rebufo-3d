@@ -30,7 +30,8 @@ OpenF1 bloquea su acceso gratis, incluidas las sesiones pasadas, desde 30 minuto
 - Muros, edificio de boxes y tribuna; torres de luz en las carreras nocturnas.
 - Entorno real de OpenStreetMap (edificios, tribunas, agua, bosques) y suelo satelital, alineados con la pista.
 - Relieve real del terreno (Terrarium) con la foto satelital encima y la pista hundida en él.
-- Coches F1 detallados con la decoración de cada equipo, número del piloto y franja del compuesto en las ruedas.
+- Coche modelado (LC25 Prototype de shunqi, CC BY 4.0, vía LibreCorsa) con dos niveles de detalle, pintado con los colores de cada equipo y con franja del compuesto en las ruedas.
+- Pista con aire de transmisión: parrilla pintada, semáforo de salida, garajes con los colores de los equipos, muro de boxes, publicidad en los muros, vallas, tribunas con techo y público, postes de luz, pasto cortado en franjas y la goma de la trazada en el asfalto.
 - Cielo físico con sol, estrellas de noche, reflejos del entorno en la pintura, bloom en luces y tone mapping de cine.
 - Chispas a alta velocidad, agua levantada en lluvia y humo al bloquear rueda.
 - Capas que se pueden apagar (trazada, entorno, mapa, etiquetas) y calidad auto, ultra, alta, media o baja.
@@ -93,4 +94,4 @@ cd relay && npm install && npm start # el relay, en ws://localhost:8080
 
 ## Aviso
 
-Imágenes satelitales © Esri y sus proveedores; mapa © colaboradores de OpenStreetMap (ODbL). Proyecto personal de fans, no oficial, sin relación con Formula 1 ni con la FIA. El feed en vivo no es una API pública y puede cambiar o cerrarse en cualquier momento.
+Carrocería del coche: shunqi (CC BY 4.0), ver [models/README.md](models/README.md). Imágenes satelitales © Esri y sus proveedores; mapa © colaboradores de OpenStreetMap (ODbL). Proyecto personal de fans, no oficial, sin relación con Formula 1 ni con la FIA. El feed en vivo no es una API pública y puede cambiar o cerrarse en cualquier momento.
