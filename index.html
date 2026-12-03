@@ -1758,12 +1758,14 @@ function updateFX(dt, simDt) {
           emit(FX.soft, fxP, fxV, .45 + Math.random() * .4, .5, 2.4, [.8, .83, .88], .1, 2.5, 2.6);
         }
       }
-      // humo al bloquear rueda en frenadas fuertes
-      if ((c.acc || 0) < -38 && spd > 25 && Math.random() < .35 * Q.fx) {
+      // humo al bloquear rueda: en F1 casi toda frenada pasa de -38 m/s², así que solo algunas frenadas (≈1 de cada 6) bloquean, y una sola vez
+      if ((c.acc || 0) < -38 && spd > 25) { if (c.lockRoll === undefined) c.lockRoll = Math.random() < .16; }
+      else c.lockRoll = undefined;
+      if (c.lockRoll && Math.random() < .3 * Q.fx) {
         const side = Math.random() < .5 ? -.8 : .8;
         fxL.set(1.75, .25, side); c.obj.localToWorld(fxP.copy(fxL));
         fxV.copy(f).multiplyScalar(spd * .6).add(fxL.set((Math.random() - .5) * 1.5, .8 + Math.random(), (Math.random() - .5) * 1.5));
-        emit(FX.soft, fxP, fxV, 1.4 + Math.random(), .7, 2.6, [.78, .78, .8], .45, -.2, 1.6);
+        emit(FX.soft, fxP, fxV, .7 + Math.random() * .5, .5, 1.8, [.78, .78, .8], .35, -.2, 1.6);
       }
     }
   }
