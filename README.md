@@ -35,6 +35,7 @@ OpenF1 bloquea su acceso gratis, incluidas las sesiones pasadas, desde 30 minuto
 - Cielo físico con sol, estrellas de noche, reflejos del entorno en la pintura, bloom en luces y tone mapping de cine.
 - Chispas a alta velocidad, agua levantada en lluvia y humo al bloquear rueda.
 - Capas que se pueden apagar (trazada, entorno, mapa, etiquetas) y calidad auto, ultra, alta, media o baja.
+- Estilo de render del entorno: `PBR` o `Cel shading` (bandas de luz, color posterizado y contorno de tinta). La pista, los coches y el clima no cambian.
 
 **Panel de análisis**
 - Ritmo: tiempo por vuelta de los pilotos elegidos, con mejor vuelta, media limpia y última.

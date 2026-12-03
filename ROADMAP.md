@@ -18,6 +18,18 @@
 
 - **Colores por equipo sin patrocinadores**, clima y sol reales en las repeticiones (posición solar por ubicación y hora UTC, lluvia según OpenF1), nubes y optimizaciones de render.
 
+- **Entorno liviano y estilizado.** Fondo en capas con parallax, sombras horneadas y resolución dinámica con nitidez.
+- **Estilos de render del entorno.** Solo cambian tribunas, edificios, boxes, árboles, vallas, publicidad, terreno y fondo. La pista, los pianos, los coches y el clima siguen en 3D tal cual. Se elige en la barra inferior y se recuerda en el navegador.
+  - `PBR`: materiales físicos (realista).
+  - `Cel shading` (por defecto): sombreado en dos bandas (toon ramp), color posterizado y saturado, contorno de tinta por casco invertido (inverted hull, grosor constante en pantalla) y texturas con ruido muestreadas borrosas. En calidad baja se apagan los contornos.
+
+## Futuro: más estilos de render del entorno
+
+| Estilo | Técnica | Costo |
+|---|---|---|
+| `Painterly` | Filtro Kuwahara anisotrópico en postproceso solo sobre el entorno (máscara por capa), texturas de pincel en el fondo. | Medio-alto |
+| `Ink + grain` | Contorno grueso por detección de bordes (profundidad y normales), paleta apagada tipo acuarela, grano de película y viñeta. | Medio |
+
 ## Prioridades acordadas
 
 1. Apartado visual completo y optimizado (en curso).
