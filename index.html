@@ -653,11 +653,21 @@ const STYLES = [['pbr', 'PBR'], ['cel', 'Cel shading']];
 let gfxStyle = (() => { try { return localStorage.getItem('rebufo.style') || 'cel'; } catch (e) { return 'cel'; } })();
 const CEL = { on: { value: 0 }, lv: { value: 5 }, sat: { value: 1.3 }, ow: { value: .0026 }, ink: { value: new THREE.Color(0x1a1d26) } };
 const TOON_RAMP = (() => { const t = new THREE.DataTexture(new Uint8Array([125, 255]), 2, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; })();
+// ventanas por bandas en las fachadas, calculadas en el shader (sin texturas): pisos cada 3.4 m, vanos cada 2.8 m
+function windowsPatch(sh) {
+  sh.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader
+    .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  vWN = normalize(mat3(modelMatrix) * objectNormal);')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  sh.fragmentShader = 'varying vec3 vWP; varying vec3 vWN;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  if (abs(vWN.y) < .5) { float hz = vWP.x * vWN.z - vWP.z * vWN.x; float fy = fract(vWP.y / 3.4); float fx = fract(hz / 2.8);
+    float win = step(.38, fy) * step(fy, .78) * step(.18, fx) * step(fx, .82);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.16, .23, .32), win * .85); }`);
+}
 const celCache = new WeakMap();
 function celMat(m) {
   if (Array.isArray(m)) return m.map(celMat);
   if (celCache.has(m)) return celCache.get(m);
-  let c = m; const bias = m.map && m.userData.celBias || 0;
+  let c = m; const bias = m.map && m.userData.celBias || 0, grass = !!m.userData.celGrass, wins = !!m.userData.windows;
   if (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) {
     c = new THREE.MeshToonMaterial({ map: m.map, vertexColors: m.vertexColors, side: m.side, transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest, depthWrite: m.depthWrite, gradientMap: TOON_RAMP, emissiveIntensity: m.emissiveIntensity, polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits });
     c.color = m.color; c.emissive = m.emissive; // mismo objeto: los cambios de ambiente (p. ej. color del pasto) se ven en ambos estilos
@@ -668,13 +678,19 @@ function celMat(m) {
       if (bias) fs = fs.replace('#include <map_fragment>', `#ifdef USE_MAP
   diffuseColor *= texture2D(map, vMapUv, ${bias.toFixed(1)});
 #endif`);
-      sh.fragmentShader = 'uniform float celLv; uniform float celSat;\n' + fs.replace('#include <color_fragment>', `#include <color_fragment>
-  { vec3 g = sqrt(max(diffuseColor.rgb, 0.0)); float l = dot(g, vec3(.299, .587, .114)); vec3 ch = (g - l) * celSat; float q = floor(l * celLv + .5) / celLv;
+      sh.fragmentShader = fs;
+      if (wins) windowsPatch(sh);
+      sh.fragmentShader = 'uniform float celLv; uniform float celSat;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  { vec3 g = sqrt(max(diffuseColor.rgb, 0.0));${grass ? `
+    // pasto seco o en sombra de la foto (tonos tierra) corrido hacia verde
+    float w = clamp((g.r - g.b) * 4.0, 0.0, 1.0) * step(g.b, g.g) * smoothstep(.9, .6, dot(g, vec3(.333)));
+    g = mix(g, vec3(g.g * .62, g.r * .95 + .04, g.b * .7), w * .8);` : ''}
+    float l = dot(g, vec3(.299, .587, .114)); vec3 ch = (g - l) * celSat; float q = floor(l * celLv + .5) / celLv;
     g = clamp(q + ch, 0.0, 1.0) * .86 + .12; diffuseColor.rgb = g * g; }`)
         // luz ambiente plana y algo más alta: el toon no usa el mapa de entorno del cielo
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse += diffuseColor.rgb * 0.3;');
     };
-    c.customProgramCacheKey = () => 'cel1-' + bias;
+    c.customProgramCacheKey = () => 'cel2-' + bias + grass + wins;
   }
   celCache.set(m, c); return c;
 }
@@ -1550,7 +1566,9 @@ function alignTrack(trackPts, osmPts) {
 }
 
 function pointIn(ring, x, z) { let ins = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) ins = !ins; } return ins; }
-const BLD = ['#a39d94', '#9a938a', '#ada79e', '#92979d', '#a6a098'];
+const BLD = ['#d9cdb4', '#c98f6b', '#b9c4cc', '#e3d6c3', '#a9b79a', '#cfb08a', '#c7c0d6'];
+const mixHex = (a, b, t) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
+const ROOF = ['#8a4b3a', '#6e737a', '#9b5a43', '#7d7f72'];
 
 async function addOSM(data, tr, prof, minY) {
   const info = data.circuit; if (!info) return;
@@ -1594,7 +1612,8 @@ async function addOSM(data, tr, prof, minY) {
         if (pitNear) { const pr2 = pitNear(cx, cz); if (pr2.i >= 0 && pr2.d < 48) continue; }
         if (nb++ > 5000) continue;
         const hh = h || (k === 'stand' ? 14 : 8 + (Math.abs(Math.round(cx * 7 + cz * 3)) % 5));
-        chunk(cx, cz).poly(ring, y, hh, k === 'stand' ? '#8f9aa6' : BLD[Math.abs(Math.round(cx + cz)) % BLD.length], k === 'stand' ? SEATS[Math.abs(Math.round(cx)) % SEATS.length] : '#9b958c');
+        const hsh = Math.abs(Math.round(cx * 3 + cz * 7));
+        chunk(cx, cz).poly(ring, y, hh, k === 'stand' ? '#8f9aa6' : BLD[hsh % BLD.length], k === 'stand' ? mixHex(SEATS[Math.abs(Math.round(cx)) % SEATS.length], '#7d8590', .65) : ROOF[hsh % ROOF.length]);
       } else if (k === 'water') { if (!terr) F.flat(ring, y + .1, '#2f6f9f'); }
       else if (k === 'wood') {
         if (!terr) F.flat(ring, y + .08, '#2f4a2a');
@@ -1606,6 +1625,7 @@ async function addOSM(data, tr, prof, minY) {
   }
   const g = new THREE.Group();
   const bMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide });
+  bMat.userData.windows = true; bMat.onBeforeCompile = windowsPatch; bMat.customProgramCacheKey = () => 'bwin';
   for (const cb of chunks.values()) { const mb = cb.mesh(bMat); if (mb) { mb.userData.ol = true; g.add(mb); } }
   const mf = F.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide })); if (mf) { mf.castShadow = false; g.add(mf); }
   if (trees.length) {
@@ -1684,7 +1704,7 @@ async function addSatellite(data, geo, P, tf, minY, tr, prof) {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   const tex = new THREE.CanvasTexture(img.cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
-  m.material.userData.celBias = 1.8;
+  m.material.userData.celBias = 1.8; m.material.userData.celGrass = true;
   m.receiveShadow = true; world.add(m); world.userData.sat = m;
   if (ground) { ground.position.y = minY - 6; ground.updateMatrix(); }
   console.info('Terreno:', H ? 'relieve real, desnivel ' + Math.round(Math.max(...diffs) - Math.min(...diffs)) + ' m' : 'plano (sin datos de relieve)');
