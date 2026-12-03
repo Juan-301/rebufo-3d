@@ -1246,6 +1246,10 @@ function boxBatch() {
     }
   };
 }
+// material con ventanas para edificios y boxes (las ventanas se dibujan en el shader)
+const winMat = () => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide }); m.userData.windows = true; m.onBeforeCompile = windowsPatch; m.customProgramCacheKey = () => 'bwin'; return m; };
+// fachada trasera de tribunas: bloques de color por sector, como gradas pintadas
+const STANDBACK = ['#2f5d8a', '#9a3f3a', '#3d6b4f', '#5b4a86', '#b8862f', '#2b7a83'];
 const SEATS = ['#2a5bd7', '#d8342c', '#e5e7eb', '#1f9d55', '#f2b705', '#7c3aed'];
 function proceduralVenue(data, tr, prof) {
   const B = boxBatch(), n = tr.n, i0 = 0;
@@ -1260,7 +1264,7 @@ function proceduralVenue(data, tr, prof) {
     for (let k = Math.floor(pt.n * .18); k < pt.n * .82; k += step) {
       const p = pt.P[k], t = pt.T[k], nn = pt.N[k], ry = near(p.x, p.z);
       let s2 = (p.x + nn.x * 20 - tr.P[ry.i].x) ** 2 + (p.z + nn.z * 20 - tr.P[ry.i].z) ** 2 > (p.x - nn.x * 20 - tr.P[ry.i].x) ** 2 + (p.z - nn.z * 20 - tr.P[ry.i].z) ** 2 ? 1 : -1;
-      B.box(p.x + nn.x * s2 * 15, p.y, p.z + nn.z * s2 * 15, t.x, t.z, 18.5, 16, 10, '#c9ccd1', '#8d939b');
+      B.box(p.x + nn.x * s2 * 15, p.y, p.z + nn.z * s2 * 15, t.x, t.z, 18.5, 16, 10, '#e2dccf', '#7b818a');
       const team = data.cars[(Math.floor(k / step) >> 1) % data.cars.length];
       B.box(p.x + nn.x * s2 * 6.85, p.y, p.z + nn.z * s2 * 6.85, t.x, t.z, 15.5, .35, 5.4, '#15171b');
       B.box(p.x + nn.x * s2 * 6.7, p.y + 6.1, p.z + nn.z * s2 * 6.7, t.x, t.z, 15.5, .3, 1.5, team ? team.color : '#1b1e23');
@@ -1269,10 +1273,10 @@ function proceduralVenue(data, tr, prof) {
   } else {
     for (let k = -span; k <= span; k += Math.max(1, Math.round(18 / tr.ds))) {
       const i = (i0 + k + n) % n, p = tr.P[i], t = tr.T[i], nn = tr.N[i], o = pitSide * (prof.wR[i] + 30);
-      B.box(p.x + nn.x * o, p.y, p.z + nn.z * o, t.x, t.z, 18.5, 16, 10, '#c9ccd1', '#8d939b');
+      B.box(p.x + nn.x * o, p.y, p.z + nn.z * o, t.x, t.z, 18.5, 16, 10, '#e2dccf', '#7b818a');
     }
   }
-  const vm = B.mesh(); if (vm) vm.userData.ol = true; return vm;
+  const vm = B.mesh(winMat()); if (vm) vm.userData.ol = true; return vm;
 }
 function lightPoles(tr, prof) {
   const every = Math.max(1, Math.round(70 / tr.ds)), list = [];
@@ -1336,7 +1340,7 @@ function trackDetails(data, tr, prof, env, pitMask) {
   lights.position.set(p0.x, p0.y, p0.z); lights.rotation.y = Math.atan2(-tr.T[0].z, tr.T[0].x); env.add(lights);
   // tribunas con techo y público en la recta principal
   const span = Math.min(Math.floor(230 / tr.ds), n >> 3), stands = boxBatch();
-  const crowdMat = new THREE.MeshStandardMaterial({ map: CROWD, roughness: .95, side: THREE.DoubleSide }); crowdMat.userData.celBias = 2.5;
+  const crowdMat = new THREE.MeshStandardMaterial({ map: CROWD, roughness: .95, side: THREE.DoubleSide }); crowdMat.userData.celBias = 1.2;
   const crowd = [];
   let side = -1;
   if (data.pit && data.pit.length > 6) { const pn = nearIndex(buildTrack(data.pit, false)); side = pn(p0.x + nn0.x * 25, p0.z + nn0.z * 25).d < pn(p0.x - nn0.x * 25, p0.z - nn0.z * 25).d ? -1 : 1; }
@@ -1345,7 +1349,9 @@ function trackDetails(data, tr, prof, env, pitMask) {
     const o0 = side * base, o1 = side * (base + 16);
     // grada inclinada (plano con público) + estructura + techo
     crowd.push([p, t, nn, o0, o1]);
-    stands.box(p.x + nn.x * side * (base + 16.6), p.y, p.z + nn.z * side * (base + 16.6), t.x, t.z, 20, 1.2, 16, '#6b7280');
+    const sc = STANDBACK[Math.floor((k + span) / Math.max(1, Math.round(100 / tr.ds))) % STANDBACK.length];
+    stands.box(p.x + nn.x * side * (base + 16.6), p.y, p.z + nn.z * side * (base + 16.6), t.x, t.z, 20, 1.2, 16, sc);
+    stands.box(p.x + nn.x * side * (base + 17.3), p.y + 12.2, p.z + nn.z * side * (base + 17.3), t.x, t.z, 20, .2, 1.4, '#eef0f2');
     stands.box(p.x + nn.x * side * (base + 8), p.y + 15.5, p.z + nn.z * side * (base + 8), t.x, t.z, 20.4, 19, .5, '#d9dde2', '#9aa1aa');
     stands.box(p.x + nn.x * side * (base - .4), p.y, p.z + nn.z * side * (base - .4), t.x, t.z, 20, .8, 1.2, '#4b5563');
   }
@@ -1613,7 +1619,7 @@ async function addOSM(data, tr, prof, minY) {
         if (nb++ > 5000) continue;
         const hh = h || (k === 'stand' ? 14 : 8 + (Math.abs(Math.round(cx * 7 + cz * 3)) % 5));
         const hsh = Math.abs(Math.round(cx * 3 + cz * 7));
-        chunk(cx, cz).poly(ring, y, hh, k === 'stand' ? '#8f9aa6' : BLD[hsh % BLD.length], k === 'stand' ? mixHex(SEATS[Math.abs(Math.round(cx)) % SEATS.length], '#7d8590', .65) : ROOF[hsh % ROOF.length]);
+        chunk(cx, cz).poly(ring, y, hh, k === 'stand' ? STANDBACK[hsh % STANDBACK.length] : BLD[hsh % BLD.length], k === 'stand' ? mixHex(SEATS[Math.abs(Math.round(cx)) % SEATS.length], '#7d8590', .65) : ROOF[hsh % ROOF.length]);
       } else if (k === 'water') { if (!terr) F.flat(ring, y + .1, '#2f6f9f'); }
       else if (k === 'wood') {
         if (!terr) F.flat(ring, y + .08, '#2f4a2a');
@@ -1624,8 +1630,7 @@ async function addOSM(data, tr, prof, minY) {
     } catch (e) { /* polígono raro: se omite */ }
   }
   const g = new THREE.Group();
-  const bMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide });
-  bMat.userData.windows = true; bMat.onBeforeCompile = windowsPatch; bMat.customProgramCacheKey = () => 'bwin';
+  const bMat = winMat();
   for (const cb of chunks.values()) { const mb = cb.mesh(bMat); if (mb) { mb.userData.ol = true; g.add(mb); } }
   const mf = F.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide })); if (mf) { mf.castShadow = false; g.add(mf); }
   if (trees.length) {
