@@ -16,6 +16,35 @@
 
 - **Fase visual 1 del nivel máximo:** motor Three.js r170, postproceso (MSAA, bloom, ACES), cielo físico y reflejos, relieve real, coches detallados por equipo, partículas y modo Ultra.
 
+- **Colores por equipo sin patrocinadores**, clima y sol reales en las repeticiones (posición solar por ubicación y hora UTC, lluvia según OpenF1), nubes y optimizaciones de render.
+
+## Prioridades acordadas
+
+1. Apartado visual completo y optimizado (en curso).
+2. Telemetría lo más cercana posible a los datos reales (ver abajo).
+3. En vivo, al final. Al activarlo, el clima y el sol se sincronizan con el tema `WeatherData` del feed y con la hora real del circuito, con la misma lógica que ya usan las repeticiones (`applyReal`).
+
+## Futuro: telemetría derivada por física
+
+Cuando OpenF1 no trae un dato, o llega a pocas muestras por segundo, se puede estimar con estas relaciones:
+
+| Dato | Operación | Entrada |
+|---|---|---|
+| Velocidad | v = Δs / Δt sobre la posición suavizada (o fusión con `speed` mediante un filtro de Kalman) | location, car_data |
+| Aceleración longitudinal | a = Δv / Δt, restando la componente de la pendiente g·sin θ | velocidad, z |
+| Aceleración lateral (fuerza G) | a_lat = v² / R = v·ω, con R por la curvatura de la trayectoria y ω = Δrumbo/Δt | location |
+| G total | √(a_long² + a_lat²) / 9.81 | lo anterior |
+| Distancia en la vuelta | s = ∫ v dt | velocidad |
+| Delta entre pilotos | diferencia de tiempos a igual distancia | distancia y tiempo |
+| Marcha (si falta) | relación = (rpm · 2π · r_rueda) / (60 · v), agrupada en 8 valores | rpm, velocidad |
+| Zonas de freno y acelerador | signo y magnitud de a_long (frenada < −8 m/s²) | aceleración |
+| Densidad del aire | ρ = p / (R_d · T), con corrección por humedad | clima (presión, temperatura, humedad) |
+| Arrastre y potencia | F_d = ½ ρ C_d A v², P = F·v; C_d·A se ajusta con la velocidad punta en recta | velocidad, ρ |
+| Efecto del DRS | Δv en recta con DRS abierto frente a cerrado | car_data (drs) |
+| Despliegue de energía (estimado) | potencia necesaria según el modelo de arrastre y aceleración, menos la del motor térmico | lo anterior |
+| Efecto del combustible | pendiente del tiempo de vuelta frente al número de vuelta | vueltas |
+| Degradación de neumáticos | regresión del tiempo por stint, corregida por combustible | vueltas, stints |
+
 ## Pendiente: en vivo
 
 Ver la sección "Hoja de ruta hacia el en vivo" del README: desplegar el relay, probarlo en una sesión real y llevar el análisis al modo en vivo.

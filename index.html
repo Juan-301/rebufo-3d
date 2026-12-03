@@ -217,7 +217,7 @@ body.ana-open #cams,body.ana-open #hud{display:none}
  <div class="tl"><div id="marks" aria-hidden="true"></div><input id="scrub" type="range" min="0" max="1000" step="100" value="0" aria-label="Línea de tiempo"></div>
  <button class="btn" id="spd" aria-label="Velocidad">1×</button>
  <select id="sky" aria-label="Ambiente">
-  <option value="dia">Día</option><option value="dorada">Hora dorada</option><option value="atardecer">Atardecer</option><option value="noche">Noche</option><option value="lluvia">Lluvia</option>
+  <option value="real">Clima real</option><option value="dia">Día</option><option value="dorada">Hora dorada</option><option value="atardecer">Atardecer</option><option value="noche">Noche</option><option value="lluvia">Lluvia</option>
  </select>
 </footer>
 
@@ -735,7 +735,7 @@ function numberTex(num, color) {
 function makeCarModel(c) {
   const yaw = new THREE.Group(), pitch = new THREE.Group(); yaw.add(pitch);
   const paint = new THREE.MeshPhysicalMaterial({ color: c.color, roughness: .32, metalness: .3, clearcoat: 1, clearcoatRoughness: .08 });
-  const accent = new THREE.MeshPhysicalMaterial({ color: accentOf(c.color), roughness: .35, metalness: .25, clearcoat: .8, clearcoatRoughness: .1 });
+  const accent = new THREE.MeshPhysicalMaterial({ color: teamPalette(c).sec, roughness: .35, metalness: .25, clearcoat: .8, clearcoatRoughness: .1 });
   const stripe = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: .6 });
   const mk = (g, m, sh) => { const o = new THREE.Mesh(g, m); o.castShadow = !!sh; o.receiveShadow = !!sh; pitch.add(o); return o; };
   mk(CARGEO.paint, paint, 1); mk(CARGEO.accent, accent, 1); mk(CARGEO.carbon, CARMAT.carbon, 1); mk(CARGEO.tyres, CARMAT.tyre, 1); mk(CARGEO.stripes, stripe);
@@ -768,10 +768,11 @@ function upgradeCar(c) {
   const pitch = c.obj.userData.pitch, keep = [];
   for (const ch of pitch.children) if (ch.isSprite) keep.push(ch);
   pitch.clear(); keep.forEach(k => pitch.add(k));
+  const pal = teamPalette(c);
   const mats = {
     EXT_PAINT_PRIMARY: new THREE.MeshPhysicalMaterial({ color: c.color, roughness: .3, metalness: .35, clearcoat: 1, clearcoatRoughness: .06 }),
-    EXT_PAINT_SECONDARY: new THREE.MeshPhysicalMaterial({ color: accentOf(c.color), roughness: .34, metalness: .3, clearcoat: .9, clearcoatRoughness: .08 }),
-    EXT_PAINT_ACCENT: new THREE.MeshPhysicalMaterial({ color: contrastOf(c.color), roughness: .35, metalness: .2, clearcoat: .8, clearcoatRoughness: .1 }),
+    EXT_PAINT_SECONDARY: new THREE.MeshPhysicalMaterial({ color: pal.sec, roughness: .34, metalness: .3, clearcoat: .9, clearcoatRoughness: .08 }),
+    EXT_PAINT_ACCENT: new THREE.MeshPhysicalMaterial({ color: pal.acc, roughness: .35, metalness: .2, clearcoat: .8, clearcoatRoughness: .1 }),
     EXT_carbon: CARMAT.carbon, INT_cockpit: CARMAT.carbon,
     EXT_clearled_security: M.tail,
     EXT_exhaust: CARMAT.metal, mirror_1: CARMAT.metal, mirror_2: CARMAT.metal
@@ -811,6 +812,7 @@ function cornerSprite(t) {
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: Object.assign(new THREE.CanvasTexture(cv), { colorSpace: THREE.SRGBColorSpace }), sizeAttenuation: false, depthTest: true, transparent: true }));
   sp.scale.set(.03, .03, 1); return sp;
 }
+function freeze(o) { o.traverse(x => { x.matrixAutoUpdate = false; x.updateMatrix(); }); }
 function buildWorld(data) {
   cornerSprites.length = 0;
   if (world) { scene.remove(world); world.traverse(o => { if (o.geometry && !Object.values(G).includes(o.geometry)) o.geometry.dispose(); }); }
@@ -873,6 +875,7 @@ function buildWorld(data) {
     c.p = new THREE.Vector3(); c.f = new THREE.Vector3(1, 0, 0); c.vis = false;
     world.add(c.obj);
   }
+  for (const ch of world.children) if (!data.cars.some(c => c.obj === ch)) freeze(ch);
   data.duration = Math.max(1000, data.duration);
   $('scrub').max = Math.floor(data.duration);
   $('title').textContent = data.title;
@@ -880,8 +883,9 @@ function buildWorld(data) {
   focus = [...data.cars].sort((a, b) => a.grid - b.grid)[0];
   orb.target.set((x0 + x1) / 2, 0, (z0 + z1) / 2); orb.dist = trackSize * .95 * Math.max(1, .9 / camera.aspect); orb.phi = .85;
   orbCenter.copy(orb.target);
-  if (data.night) $('sky').value = 'noche';
-  applySky($('sky').value);
+  if (data.real) $('sky').value = 'real'; else if ($('sky').value === 'real') $('sky').value = 'dia';
+  if (data.night && $('sky').value !== 'real') $('sky').value = 'noche';
+  if ($('sky').value === 'real') applyReal(true); else applySky($('sky').value);
   applyLayers();
   if (data.real && data.circuit) addOSM(data, tr, prof, minY);
   anaSel = null; tel2.a = tel2.b = tel2.lap = tel2.lapB = null; tel2.res = null; tel2.err = ''; lastRc = -1; marksFocus = null;
@@ -1425,10 +1429,11 @@ async function addOSM(data, tr, prof, minY) {
   const terr = await addSatellite(data, geo, P, tf, minY, tr, prof);
   if (D !== data) return;
   const groundAt = terr && terr.heightAt ? (x, z) => terr.heightAt(x, z) - .05 : groundY;
-  const near = nearIndex(tr), B = boxBatch(), F = boxBatch(), trees = [], pitNear = data.pit && data.pit.length > 6 ? nearIndex(buildTrack(data.pit, false)) : null;
+  const chunks = new Map(), chunk = (x, z) => { const k = Math.floor(x / 450) + ',' + Math.floor(z / 450); if (!chunks.has(k)) chunks.set(k, boxBatch()); return chunks.get(k); };
+  const near = nearIndex(tr), F = boxBatch(), trees = [], pitNear = data.pit && data.pit.length > 6 ? nearIndex(buildTrack(data.pit, false)) : null;
   let nb = 0;
   for (const [k, ll, h] of osm.ways) {
-    if (k === 'race') continue;
+    if (k === 'race' || level === 'baja') continue;
     let ring = ll.map(W).map(p => [p.x, p.z]);
     if (ring.length > 2 && Math.hypot(ring[0][0] - ring[ring.length - 1][0], ring[0][1] - ring[ring.length - 1][1]) < .5) ring = ring.slice(0, -1);
     if (ring.length < 3) continue;
@@ -1443,7 +1448,7 @@ async function addOSM(data, tr, prof, minY) {
         if (pitNear) { const pr2 = pitNear(cx, cz); if (pr2.i >= 0 && pr2.d < 48) continue; }
         if (nb++ > 5000) continue;
         const hh = h || (k === 'stand' ? 14 : 8 + (Math.abs(Math.round(cx * 7 + cz * 3)) % 5));
-        B.poly(ring, y, hh, k === 'stand' ? '#8f9aa6' : BLD[Math.abs(Math.round(cx + cz)) % BLD.length], k === 'stand' ? SEATS[Math.abs(Math.round(cx)) % SEATS.length] : '#9b958c');
+        chunk(cx, cz).poly(ring, y, hh, k === 'stand' ? '#8f9aa6' : BLD[Math.abs(Math.round(cx + cz)) % BLD.length], k === 'stand' ? SEATS[Math.abs(Math.round(cx)) % SEATS.length] : '#9b958c');
       } else if (k === 'water') { if (!terr) F.flat(ring, y + .1, '#2f6f9f'); }
       else if (k === 'wood') {
         if (!terr) F.flat(ring, y + .08, '#2f4a2a');
@@ -1454,7 +1459,8 @@ async function addOSM(data, tr, prof, minY) {
     } catch (e) { /* polígono raro: se omite */ }
   }
   const g = new THREE.Group();
-  const mb = B.mesh(); if (mb) g.add(mb);
+  const bMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide });
+  for (const cb of chunks.values()) { const mb = cb.mesh(bMat); if (mb) g.add(mb); }
   const mf = F.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide })); if (mf) { mf.castShadow = false; g.add(mf); }
   if (trees.length) {
     const im = new THREE.InstancedMesh(new THREE.ConeGeometry(2.6, 1, 6), new THREE.MeshStandardMaterial({ color: 0x2c5a2a, roughness: 1 }), trees.length);
@@ -1463,6 +1469,7 @@ async function addOSM(data, tr, prof, minY) {
     g.add(im);
   }
   world.add(g); world.userData.osm = g; world.userData.osmBuildings = nb > 5;
+  freeze(g); if (world.userData.sat) freeze(world.userData.sat);
   applyLayers();
 }
 
@@ -1548,16 +1555,19 @@ const FX = { add: makeFX(1600, true), soft: makeFX(2600, false) };
 function emit(S, p, v, life, sz, grow, c, a, grav, drag) {
   const i = S.next; S.next = (S.next + 1) % S.N;
   S.pos.set([p.x, p.y, p.z], i * 3); S.vel.set([v.x, v.y, v.z], i * 3); S.col.set(c, i * 3);
-  S.life[i] = life; S.max[i] = life; S.size[i] = sz; S.grow[i] = grow; S.a0[i] = a; S.alpha[i] = a; S.grav[i] = grav; S.drag[i] = drag;
+  S.alive = (S.alive || 0) + 1; S.life[i] = life; S.max[i] = life; S.size[i] = sz; S.grow[i] = grow; S.a0[i] = a; S.alpha[i] = a; S.grav[i] = grav; S.drag[i] = drag;
 }
 function stepFX(S, dt) {
+  if (!S.alive) return;
+  let alive = 0;
   for (let i = 0; i < S.N; i++) {
     if (S.life[i] <= 0) { if (S.alpha[i]) S.alpha[i] = 0; continue; }
     S.life[i] -= dt; const k = i * 3, dr = Math.max(0, 1 - S.drag[i] * dt);
     S.vel[k] *= dr; S.vel[k + 1] = S.vel[k + 1] * dr - S.grav[i] * dt; S.vel[k + 2] *= dr;
     S.pos[k] += S.vel[k] * dt; S.pos[k + 1] += S.vel[k + 1] * dt; S.pos[k + 2] += S.vel[k + 2] * dt;
-    S.size[i] += S.grow[i] * dt; S.alpha[i] = S.a0[i] * Math.max(0, S.life[i] / S.max[i]);
+    S.size[i] += S.grow[i] * dt; S.alpha[i] = S.a0[i] * Math.max(0, S.life[i] / S.max[i]); alive++;
   }
+  S.alive = alive;
   const g = S.g.attributes; g.position.needsUpdate = g.aSize.needsUpdate = g.aAlpha.needsUpdate = g.aColor.needsUpdate = true;
 }
 const fxP = new THREE.Vector3(), fxV = new THREE.Vector3(), fxL = new THREE.Vector3();
@@ -1604,6 +1614,72 @@ function updateFX(dt, simDt) {
   stepFX(FX.add, dt); stepFX(FX.soft, dt);
 }
 
+/* ---------- paletas por equipo: solo colores, sin logos ni patrocinadores ---------- */
+const TEAMPAL = [
+  [/red bull/i, ['#1e2a4f', '#e8102a']],
+  [/ferrari/i, ['#f2f2f2', '#111111']],
+  [/mercedes/i, ['#121416', '#c9ccd1']],
+  [/mclaren/i, ['#111111', '#2b9fd8']],
+  [/aston/i, ['#0b2c24', '#cedc00']],
+  [/alpine/i, ['#ff87bc', '#0a1f44']],
+  [/williams/i, ['#041e42', '#e8eef5']],
+  [/racing bulls|\bRB\b|visa|alphatauri|toro/i, ['#f2f2f2', '#d11f3c']],
+  [/sauber|kick|stake|alfa/i, ['#111111', '#52e252']],
+  [/haas/i, ['#111111', '#e10600']],
+  [/audi/i, ['#c0c2c5', '#111111']],
+  [/cadillac/i, ['#111111', '#c8a24a']]
+];
+function teamPalette(c) {
+  const hit = TEAMPAL.find(t => t[0].test(c.team || ''));
+  return hit ? { sec: new THREE.Color(hit[1][0]), acc: new THREE.Color(hit[1][1]) } : { sec: accentOf(c.color), acc: contrastOf(c.color) };
+}
+
+/* ---------- sol real: posición solar (NOAA simplificado) por lat/lon y hora UTC ---------- */
+function sunPos(ms, lat, lon) {
+  const d = ms / 86400000 + 2440587.5 - 2451545, g = (357.529 + .98560028 * d) % 360, q = (280.459 + .98564736 * d) % 360;
+  const R = Math.PI / 180, L = q + 1.915 * Math.sin(g * R) + .02 * Math.sin(2 * g * R), e = 23.439 - .00000036 * d;
+  const ra = Math.atan2(Math.cos(e * R) * Math.sin(L * R), Math.cos(L * R)) / R, dec = Math.asin(Math.sin(e * R) * Math.sin(L * R)) / R;
+  const gmst = (18.697374558 + 24.06570982441908 * d) % 24, lst = (gmst * 15 + lon) % 360, ha = ((lst - ra) % 360 + 540) % 360 - 180;
+  const el = Math.asin(Math.sin(lat * R) * Math.sin(dec * R) + Math.cos(lat * R) * Math.cos(dec * R) * Math.cos(ha * R)) / R;
+  const az = (Math.atan2(Math.sin(ha * R), Math.cos(ha * R) * Math.sin(lat * R) - Math.tan(dec * R) * Math.cos(lat * R)) / R + 180) % 360;
+  return { el, az };
+}
+
+/* ---------- nubes: capa alta con textura de ruido que se desplaza ---------- */
+const CLOUDS = (() => {
+  const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d');
+  g.fillStyle = 'rgba(0,0,0,0)'; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 260; i++) {
+    const x = Math.random() * S, y = Math.random() * S, r = 18 + Math.random() * 60, a = .05 + Math.random() * .09;
+    for (const [dx, dy] of [[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]]) { const gr = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x + dx - r, y + dy - r, r * 2, r * 2); }
+  }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: .8, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+  m.rotation.x = Math.PI / 2; m.position.y = 1800; m.renderOrder = -1; m.frustumCulled = false; scene.add(m);
+  return m;
+})();
+function setClouds(cover, tint) { CLOUDS.material.opacity = cover; CLOUDS.material.color.set(tint); CLOUDS.visible = cover > .02; }
+function tickClouds(dt) { if (CLOUDS.visible) { CLOUDS.material.map.offset.x += dt * .0012; CLOUDS.material.map.offset.y += dt * .0004; CLOUDS.position.x = camera.position.x; CLOUDS.position.z = camera.position.z; } }
+
+/* ---------- clima real: elige ambiente según sol y lluvia de la sesión ---------- */
+let realKey = '';
+function realConditions() {
+  if (!D) return null;
+  let geo = D.circuit ? geoFor(D.circuit) : null, ms = D.real ? D.real.t0 + simT : null;
+  if (!geo || !ms) return null;
+  const s = sunPos(ms, geo.lat, geo.lon), w = D.wx && D.wx.length ? latestObj(D.wx, simT) || D.wx[0] : null;
+  return { el: s.el, az: s.az, rain: !!(w && w.rain), hum: w ? w.hum : 50 };
+}
+function applyReal(force) {
+  const rc = realConditions();
+  if (!rc) { if (force) applySky(D && D.night ? 'noche' : 'dia'); return; }
+  const base = rc.rain ? 'lluvia' : rc.el < -5 ? 'noche' : rc.el < 12 ? 'atardecer' : 'dia';
+  const key = base + Math.round(rc.el / 2) + Math.round(rc.az / 5);
+  if (!force && key === realKey) return;
+  realKey = key;
+  applySky(base, rc);
+}
+
 /* ---------- ambiente ---------- */
 const sunDir = new THREE.Vector3();
 const SKY = {
@@ -1621,17 +1697,20 @@ function makeRain() {
   rain = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xd5dde6, transparent: true, opacity: .45 }));
   rain.frustumCulled = false; scene.add(rain);
 }
-function applySky(k) {
+function applySky(k, rc) {
   const s = SKY[k];
   if (s.sky) {
     sky.visible = true; dome.visible = false;
     skyU.turbidity.value = s.sky.turbidity; skyU.rayleigh.value = s.sky.rayleigh; skyU.mieCoefficient.value = s.sky.mie; skyU.mieDirectionalG.value = .8;
-    sunDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - s.sky.el), THREE.MathUtils.degToRad(s.sky.az)); skyU.sunPosition.value.copy(sunDir);
+    const el = rc ? Math.max(1.5, rc.el) : s.sky.el, az = rc ? rc.az : s.sky.az;
+    sunDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - el), THREE.MathUtils.degToRad(az)); skyU.sunPosition.value.copy(sunDir);
   } else {
     sky.visible = false; dome.visible = true; domeMat.uniforms.top.value.set(s.dome[0]); domeMat.uniforms.bottom.value.set(s.dome[1]);
     sunDir.set(...s.dir).normalize();
   }
   stars.visible = k === 'noche';
+  const hum = rc ? rc.hum : 50;
+  setClouds(k === 'lluvia' ? .95 : k === 'noche' ? .12 : Math.min(.85, .25 + Math.max(0, hum - 45) / 80), k === 'lluvia' ? '#9aa3ad' : k === 'noche' ? '#2a3140' : k === 'atardecer' || k === 'dorada' ? '#ffd2b0' : '#ffffff');
   scene.background = new THREE.Color(s.fog);
   scene.fog = new THREE.Fog(s.fog, s.rain ? 30 : trackSize * .9, Math.max(400, trackSize * (s.fogK + 1)));
   hemi.color.set(s.hs); hemi.groundColor.set(s.hg); hemi.intensity = s.hi;
@@ -1651,7 +1730,7 @@ function updateRain(dt) {
   rain.geometry.attributes.position.needsUpdate = true;
   rain.position.set(camera.position.x, camera.position.y - 30, camera.position.z);
 }
-$('sky').addEventListener('change', e => applySky(e.target.value));
+$('sky').addEventListener('change', e => { if (e.target.value === 'real') applyReal(true); else applySky(e.target.value); });
 
 /* ---------- interfaz ---------- */
 let simT = 0, playing = true, speed = 1, scrubbing = false;
@@ -2195,7 +2274,7 @@ function startLive(url) {
 /* ---------- bucle ---------- */
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); bloom.resolution.set(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 const ro = new ResizeObserver(resize); ro.observe(document.body); resize();
-let last = performance.now(), lastUI = 0, lastHud = 0, lastSim = 0;
+let last = performance.now(), lastUI = 0, lastHud = 0, lastSim = 0, lastReal = 0;
 const perf = { upd: 0, ren: 0, n: 0 };
 function frame(now) {
   const dt = Math.min(.1, (now - last) / 1000); last = now; const p0 = performance.now();
@@ -2205,6 +2284,8 @@ function frame(now) {
     updateCars(); updateCamera(dt); updateRain(dt);
     updateFX(dt, (simT - lastSim) / 1000); lastSim = simT;
     if (now - lastUI > 220) { lastUI = now; updateUI(); }
+    if ($('sky').value === 'real' && now - lastReal > 2000) { lastReal = now; applyReal(false); }
+    tickClouds(dt);
     if (now - lastHud > 70) { lastHud = now; updateHUD(); }
   }
   const p1 = performance.now(); renderFrame(); const p2 = performance.now();
