@@ -91,3 +91,10 @@ Pasos para arrancar:
 1. Definir el formato `tracks/<circuito>.json`, con tramos por distancia y, para cada uno, el tipo de borde, el patrón de piano, las tribunas y la publicidad.
 2. Hacer una herramienta local (fuera de la app) que reciba un video de referencia y una sesión de OpenF1, los sincronice y proponga los tramos, para revisarlos a mano.
 3. Llenar primero Monza y Spa, y comparar el resultado con la reconstrucción automática actual.
+
+## Arquitectura futura (todo en Vercel)
+
+- **App y 3D:** JavaScript, como hoy.
+- **Cálculos pesados** (telemetría derivada, filtros de Kalman, modelos de estrategia): primero JavaScript en un Web Worker; si no alcanza, Rust compilado a WebAssembly, servido como archivo estático y ejecutado en el navegador.
+- **Análisis científico** que necesite NumPy o SciPy: funciones de Python en `api/` (runtime oficial de Vercel), con caché de los resultados.
+- **En vivo:** evaluar mover el relay a Vercel Functions con WebSocket nativo (beta) en lugar de Render, para tener un solo despliegue.
