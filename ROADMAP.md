@@ -25,6 +25,7 @@
 
 - **Entorno con piezas modulares (fase A) y luz de animación (fase C).** Tribunas por bloques con gradas escalonadas, techo en voladizo con alero de color, columnas, tirantes, baranda, pasillo, muros laterales y banderas. Público dibujado como personas. Edificio de boxes con piso superior vidriado, terraza, alero y torre de control con banderas. Árboles de copa redonda con variación de verde. En Cel shading: luz cálida y sombra fría.
 - **Fases B, D y E.** Pinceladas por código sobre pasto y terreno (Cel y Painterly). Estilo `Painterly`: filtro Kuwahara solo sobre el entorno, con máscara por capa (coches, pista, pianos y cielo quedan nítidos); requiere calidad alta o ultra. Puente peatonal con publicidad sobre la recta más larga de cada circuito y podio de Monza en voladizo sobre la pista.
+- **Alta fidelidad sin pasto, nubes ni sombras nuevas (decisión de Juan).** Público cercano con personas animadas (sprites que se mueven y a veces levantan los brazos) y textura lejos (LOD por tribuna). Árboles por bloques de 300 m con copa de 7 bolas cerca y versión de pocos polígonos lejos. Edificios con zócalo, cornisa y equipos en la azotea. Pincelada triplanar en todas las superficies del entorno. Painterly con 25 muestras espaciadas (más fuerte y más barato).
 - **Pendiente visual.** Piezas propias de más circuitos; textura pintada para asfalto (se dejó real a propósito); pasto con hojas solo cerca de la cámara.
 
 ## Futuro: más estilos de render del entorno
