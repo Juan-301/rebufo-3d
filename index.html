@@ -627,6 +627,48 @@ sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0
 // postproceso: MSAA en búfer de media precisión, bloom y salida con tone mapping
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
 composer.addPass(new RenderPass(scene, camera));
+camera.layers.enable(1); sun.shadow.camera.layers.enable(1);
+// filtro pintado (Kuwahara de 4 cuadrantes) solo donde la máscara marca entorno; coches, pista, pianos y cielo quedan intactos
+const maskRT = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true });
+const MASK_W = new THREE.MeshBasicMaterial({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 8 }), MASK_B = new THREE.MeshBasicMaterial({ color: 0x000000 });
+const paintPass = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, tMask: { value: maskRT.texture }, px: { value: new THREE.Vector2(1, 1) } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform sampler2D tMask; uniform vec2 px; varying vec2 vUv;
+  void main(){
+    vec4 c0 = texture2D(tDiffuse, vUv); float mk = texture2D(tMask, vUv).r;
+    if (mk < .02) { gl_FragColor = c0; return; }
+    vec3 m[4]; vec3 s[4];
+    for (int k = 0; k < 4; k++) { m[k] = vec3(0.0); s[k] = vec3(0.0); }
+    for (int j = -3; j <= 3; j++) for (int i = -3; i <= 3; i++) {
+      vec3 c = texture2D(tDiffuse, vUv + vec2(float(i), float(j)) * px * 2.0).rgb; c = c / (1.0 + c);
+      vec3 c2 = c * c;
+      if (i <= 0 && j <= 0) { m[0] += c; s[0] += c2; }
+      if (i >= 0 && j <= 0) { m[1] += c; s[1] += c2; }
+      if (i <= 0 && j >= 0) { m[2] += c; s[2] += c2; }
+      if (i >= 0 && j >= 0) { m[3] += c; s[3] += c2; }
+    }
+    float best = 1e9; vec3 outc = c0.rgb;
+    for (int k = 0; k < 4; k++) { vec3 mu = m[k] / 16.0; vec3 v = abs(s[k] / 16.0 - mu * mu); float sv = v.r + v.g + v.b; if (sv < best) { best = sv; outc = mu; } }
+    outc = outc / max(1.0 - outc, vec3(1e-3));
+    gl_FragColor = vec4(mix(c0.rgb, outc, mk), c0.a);
+  }`
+});
+paintPass.enabled = false; composer.addPass(paintPass);
+function renderMask() {
+  const w = renderer.domElement.width >> 1, h = renderer.domElement.height >> 1;
+  if (maskRT.width !== w || maskRT.height !== h) maskRT.setSize(w, h);
+  paintPass.uniforms.px.value.set(1 / renderer.domElement.width, 1 / renderer.domElement.height);
+  const lm = camera.layers.mask, ov = scene.overrideMaterial, bg = scene.background, ac = renderer.autoClear, sh = renderer.shadowMap.enabled;
+  const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+  renderer.shadowMap.enabled = false; scene.background = null;
+  renderer.setRenderTarget(maskRT); renderer.setClearColor(0x000000, 1); renderer.clear();
+  renderer.autoClear = false;
+  camera.layers.set(1); scene.overrideMaterial = MASK_W; renderer.render(scene, camera);
+  camera.layers.set(0); scene.overrideMaterial = MASK_B; renderer.render(scene, camera);
+  camera.layers.mask = lm; scene.overrideMaterial = ov; scene.background = bg; renderer.autoClear = ac; renderer.shadowMap.enabled = sh; renderer.setClearColor(cc, ca);
+  renderer.setRenderTarget(null);
+}
 const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .4, .4, 2.6);
 composer.addPass(bloom); composer.addPass(new OutputPass());
 // nitidez adaptativa (estilo CAS) para compensar el render a menor resolución
@@ -649,7 +691,7 @@ let world = null, D = null, ground = null, asphaltMat = null, lineMat = null, tr
 /* ---------- estilo gráfico del entorno ----------
    PBR: materiales físicos (como antes). Cel shading: sombreado por bandas (toon ramp), color posterizado
    y contorno de tinta por casco invertido (inverted hull). Solo afecta al entorno: pista, pianos, coches y clima no cambian. */
-const STYLES = [['pbr', 'PBR'], ['cel', 'Cel shading']];
+const STYLES = [['pbr', 'PBR'], ['cel', 'Cel shading'], ['paint', 'Painterly']];
 let gfxStyle = (() => { try { return localStorage.getItem('rebufo.style') || 'cel'; } catch (e) { return 'cel'; } })();
 const CEL = { sun: { value: 2.3 }, amb: { value: .65 }, on: { value: 0 }, lv: { value: 5 }, sat: { value: 1.3 }, ow: { value: .0026 }, ink: { value: new THREE.Color(0x1a1d26) } };
 const TOON_RAMP = (() => { const t = new THREE.DataTexture(new Uint8Array([125, 255]), 2, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; })();
@@ -663,11 +705,31 @@ function windowsPatch(sh) {
     float win = step(.38, fy) * step(fy, .78) * step(.18, fx) * step(fx, .82);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.16, .23, .32), win * .85); }`);
 }
+// pinceladas en escala de grises (se multiplican sobre el color del pasto y del terreno)
+const STROKES = (() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d');
+  g.fillStyle = '#c8c8c8'; g.fillRect(0, 0, 512, 512); g.lineCap = 'round';
+  for (let i = 0; i < 2600; i++) {
+    const x = Math.random() * 512, y = Math.random() * 512, a = -.5 + (Math.random() - .5) * .7, l = 10 + Math.random() * 26, v = 140 + Math.random() * 115 | 0;
+    g.strokeStyle = `rgba(${v},${v},${v},${.35 + Math.random() * .4})`; g.lineWidth = 3 + Math.random() * 6;
+    g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * .5, y + Math.sin(a) * l * .5 - 3, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+    for (const [dx, dy] of [[512, 0], [-512, 0], [0, 512], [0, -512]]) if (x + dx > -40 && x + dx < 552 && y + dy > -40 && y + dy < 552) { g.beginPath(); g.moveTo(x + dx, y + dy); g.quadraticCurveTo(x + dx + Math.cos(a) * l * .5, y + dy + Math.sin(a) * l * .5 - 3, x + dx + Math.cos(a) * l, y + dy + Math.sin(a) * l); g.stroke(); }
+  }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+})();
+function strokesPatch(sh) {
+  sh.uniforms.strokeTex = { value: STROKES };
+  sh.vertexShader = 'varying vec3 vSWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  sh.fragmentShader = 'uniform sampler2D strokeTex; varying vec3 vSWP;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  { float st = texture2D(strokeTex, vSWP.xz / 16.0).r * .6 + texture2D(strokeTex, vSWP.xz / 61.0 + .37).r * .4;
+    float fade = smoothstep(1800.0, 500.0, length(vSWP - cameraPosition));
+    diffuseColor.rgb *= mix(1.0, .72 + st * .42, fade); }`);
+}
 const celCache = new WeakMap();
 function celMat(m) {
   if (Array.isArray(m)) return m.map(celMat);
   if (celCache.has(m)) return celCache.get(m);
-  let c = m; const bias = m.map && m.userData.celBias || 0, grass = !!m.userData.celGrass, wins = !!m.userData.windows;
+  let c = m; const bias = m.map && m.userData.celBias || 0, grass = !!m.userData.celGrass, wins = !!m.userData.windows, strokes = !!m.userData.strokes;
   if (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) {
     c = new THREE.MeshToonMaterial({ map: m.map, vertexColors: m.vertexColors, side: m.side, transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest, depthWrite: m.depthWrite, gradientMap: TOON_RAMP, emissiveIntensity: m.emissiveIntensity, polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits });
     c.color = m.color; c.emissive = m.emissive; // mismo objeto: los cambios de ambiente (p. ej. color del pasto) se ven en ambos estilos
@@ -680,6 +742,7 @@ function celMat(m) {
 #endif`);
       sh.fragmentShader = fs;
       if (wins) windowsPatch(sh);
+      if (strokes) strokesPatch(sh);
       sh.fragmentShader = 'uniform float celLv; uniform float celSat; uniform float celSun; uniform float celAmb;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
   // luz cálida y sombra fría, como en la animación: se estima cuánto sol recibe el punto
   { float lb = dot(diffuseColor.rgb, vec3(.299, .587, .114)) + 1e-3; float lo = dot(outgoingLight, vec3(.299, .587, .114));
@@ -695,7 +758,7 @@ function celMat(m) {
         // luz ambiente plana y algo más alta: el toon no usa el mapa de entorno del cielo
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse += diffuseColor.rgb * 0.3;');
     };
-    c.customProgramCacheKey = () => 'cel3-' + bias + grass + wins;
+    c.customProgramCacheKey = () => 'cel4-' + bias + grass + wins + strokes;
   }
   celCache.set(m, c); return c;
 }
@@ -726,14 +789,18 @@ function addHull(o) {
   h.castShadow = h.receiveShadow = false; h.frustumCulled = o.frustumCulled; h.userData.isHull = true; h.raycast = () => {};
   o.add(h); o.userData.hull = h; return h;
 }
+// capa 1 = entorno (para la máscara del filtro pintado). La cámara y la sombra ven ambas capas.
+const ENV_LAYER = 1;
 function applyStyle() {
-  const cel = gfxStyle === 'cel';
+  const cel = gfxStyle !== 'pbr';
   CEL.on.value = cel ? 1 : 0;
   const sel = document.getElementById('style');
   if (sel && !sel.options.length) { sel.innerHTML = STYLES.map(([k, l]) => `<option value="${k}">${l}</option>`).join(''); sel.onchange = () => setStyle(sel.value); }
   if (sel) sel.value = gfxStyle;
   if (!world) return;
   const u = world.userData, roots = [u.env, u.osm, u.sat, ground].filter(Boolean), lines = cel && level !== 'baja';
+  for (const r of [...roots, u.backdrop].filter(Boolean)) r.traverse(o => o.layers.set(ENV_LAYER));
+  paintPass.enabled = gfxStyle === 'paint';
   for (const r of roots) r.traverse(o => {
     if (!o.isMesh || o.userData.isHull) return;
     if (!o.userData.mat0) o.userData.mat0 = o.material;
@@ -962,6 +1029,7 @@ function buildWorld(data) {
   for (const p of tr.P) { minY = Math.min(minY, p.y); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
   trackSize = Math.max(x1 - x0, z1 - z0, 300);
   ground = new THREE.Mesh(new THREE.PlaneGeometry(trackSize * 14, trackSize * 14), new THREE.MeshStandardMaterial({ color: 0x3b5634, roughness: 1 }));
+  ground.material.userData.strokes = true;
   ground.rotation.x = -Math.PI / 2; ground.position.set((x0 + x1) / 2, minY - .8, (z0 + z1) / 2); ground.receiveShadow = true; world.add(ground);
   const runMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: grain, roughness: 1, side: THREE.DoubleSide });
   asphaltMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: grain, roughness: .88, metalness: 0, side: THREE.DoubleSide });
@@ -1304,6 +1372,15 @@ function proceduralVenue(data, tr, prof) {
       pitFloor(B, p, t, nn, pitSide, prof.wR[i] + 30, k === 0);
     }
   }
+  // Monza: el podio sale en voladizo sobre la pista desde el edificio de boxes
+  if (data.circuit && /monza/i.test([data.circuit.name, data.circuit.location].join(' '))) {
+    const i = Math.round(60 / tr.ds) % n, p = tr.P[i], t = tr.T[i], nn = tr.N[i], sd = pitSide, wp = sd > 0 ? prof.wR[i] : prof.wL[i];
+    const o0 = -2, o1 = wp + 24, mid = (o0 + o1) / 2, c = [p.x + nn.x * sd * mid, p.y + 9, p.z + nn.z * sd * mid];
+    B.box(c[0], c[1], c[2], nn.x * sd, nn.z * sd, o1 - o0, 14, 1.3, '#f4f4f4', '#d9dde2');
+    const r = [p.x + nn.x * sd * (o0 + .3), p.y + 10.3, p.z + nn.z * sd * (o0 + .3)]; B.box(r[0], r[1], r[2], t.x, t.z, 14, .2, 1.1, '#9fd3e8');
+    const u = [p.x + nn.x * sd * mid, p.y + 8.4, p.z + nn.z * sd * mid]; B.box(u[0], u[1], u[2], nn.x * sd, nn.z * sd, o1 - o0, 13.4, .6, '#c8102e');
+    for (const [a, col] of [[-3.4, '#008c45'], [-1.1, '#f4f5f0'], [1.2, '#cd212a']]) { const f = [p.x + nn.x * sd * (o0 + 1) + t.x * a, p.y + 10.3, p.z + nn.z * sd * (o0 + 1) + t.z * a]; B.box(f[0], f[1], f[2], t.x, t.z, 2.3, .1, 1.1, col); }
+  }
   const vm = B.mesh(winMat()); if (vm) vm.userData.ol = true; return vm;
 }
 function lightPoles(tr, prof) {
@@ -1364,6 +1441,30 @@ function wallUV(tr, off, y0, h, uScale, mask) {
   const segs = tr.closed ? tr.n : tr.n - 1;
   for (let i = 0; i < segs; i++) { if (mask && !mask[i]) continue; const j = (i + 1) % tr.n, a = i * 2, b = j * 2; idx.push(a, b, a + 1, a + 1, b, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+// puente peatonal sobre la pista con publicidad, en la recta más larga lejos de la meta
+function footbridge(tr, wL, wR, env, adMat) {
+  const n = tr.n, win = Math.max(3, Math.round(120 / tr.ds));
+  let best = -1, bs = Infinity;
+  for (let i = 0; i < n; i += 2) {
+    const d = Math.min(i, n - i) * tr.ds; if (d < 600) continue;
+    let c = 0; for (let k = -win; k <= win; k++) c += tr.curv[(i + k + n) % n] || 0;
+    if (c < bs) { bs = c; best = i; }
+  }
+  if (best < 0) return;
+  if (world) world.userData.bridgeI = best;
+  const p = tr.P[best], t = tr.T[best], nn = tr.N[best], a = -(wL(best) + 19), b = wR(best) + 19, B = boxBatch();
+  const at = (o, y, al = 0) => [p.x + nn.x * o + t.x * al, p.y + y, p.z + nn.z * o + t.z * al];
+  for (const o of [a, b]) { const c = at(o, 0); B.box(c[0], c[1], c[2], t.x, t.z, 4, 4, 9.6, '#d9dde2', '#9aa1aa'); }
+  const mid = at((a + b) / 2, 7); B.box(mid[0], mid[1], mid[2], nn.x, nn.z, b - a + 4, 3.2, .5, '#c9ced5');
+  const rf = at((a + b) / 2, 9.6); B.box(rf[0], rf[1], rf[2], nn.x, nn.z, b - a + 4.4, 4, .35, '#f1f2f4');
+  for (const al of [-1.5, 1.5]) { const c = at((a + b) / 2, 7.5, al); B.box(c[0], c[1], c[2], nn.x, nn.z, b - a, .12, 2.1, '#e6e8eb'); }
+  const m = B.mesh(); if (m) { m.userData.ol = true; env.add(m); }
+  // carteles a ambos lados del tablero
+  const pos = [], uv = [], idx = [], L = b - a;
+  for (const al of [-1.66, 1.66]) { const k = pos.length / 3; const q = [at(a, 7.2, al), at(b, 7.2, al), at(b, 9.4, al), at(a, 9.4, al)]; q.forEach(v => pos.push(...v)); const u = L / 16; uv.push(0, 0, u, 0, u, 1, 0, 1); idx.push(k, k + 1, k + 2, k, k + 2, k + 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  env.add(new THREE.Mesh(g, adMat));
 }
 function trackDetails(data, tr, prof, env, pitMask) {
   const n = tr.n, wL = i => prof.wL[i], wR = i => prof.wR[i];
@@ -1443,6 +1544,7 @@ function trackDetails(data, tr, prof, env, pitMask) {
   const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); cg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); cg.setIndex(idx); cg.computeVertexNormals();
   env.add(new THREE.Mesh(cg, crowdMat));
   const sm = stands.mesh(); if (sm) { sm.userData.ol = true; env.add(sm); }
+  try { footbridge(tr, wL, wR, env, adMat); } catch (e) { console.warn('puente', e); }
   const bm = B.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6 })); if (bm) { bm.castShadow = false; env.add(bm); }
   // postes de luz altos en la recta, también de día
   const poles = boxBatch();
@@ -1535,7 +1637,7 @@ function setCarShadows() {
 }
 const BLOB = (() => { const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128; const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 64, 4, 32, 64, 62); gr.addColorStop(0, 'rgba(0,0,0,.75)'); gr.addColorStop(.55, 'rgba(0,0,0,.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 128); return new THREE.CanvasTexture(cv); })();
 const blobGeo = new THREE.PlaneGeometry(6.2, 2.6).rotateX(-Math.PI / 2);
-function renderFrame() { CEL.sun.value = sun.intensity; CEL.amb.value = hemi.intensity + .3; if (Q.post) composer.render(); else renderer.render(scene, camera); }
+function renderFrame() { CEL.sun.value = sun.intensity; CEL.amb.value = hemi.intensity + .3; if (Q.post && paintPass.enabled) renderMask(); if (Q.post) composer.render(); else renderer.render(scene, camera); }
 
 /* capas visibles */
 const layers = { line: false, env: true, map: true, labels: true, back: true, bake: true };
@@ -1788,7 +1890,7 @@ async function addSatellite(data, geo, P, tf, minY, tr, prof) {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   const tex = new THREE.CanvasTexture(img.cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
-  m.material.userData.celBias = 1.8; m.material.userData.celGrass = true;
+  m.material.userData.celBias = 1.8; m.material.userData.celGrass = true; m.material.userData.strokes = true;
   m.receiveShadow = true; world.add(m); world.userData.sat = m;
   if (ground) { ground.position.y = minY - 6; ground.updateMatrix(); }
   console.info('Terreno:', H ? 'relieve real, desnivel ' + Math.round(Math.max(...diffs) - Math.min(...diffs)) + ' m' : 'plano (sin datos de relieve)');

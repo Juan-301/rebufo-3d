@@ -24,13 +24,13 @@
   - `Cel shading` (por defecto): sombreado en dos bandas (toon ramp), color posterizado y saturado, contorno de tinta por casco invertido (inverted hull, grosor constante en pantalla) y texturas con ruido muestreadas borrosas. En calidad baja se apagan los contornos.
 
 - **Entorno con piezas modulares (fase A) y luz de animación (fase C).** Tribunas por bloques con gradas escalonadas, techo en voladizo con alero de color, columnas, tirantes, baranda, pasillo, muros laterales y banderas. Público dibujado como personas. Edificio de boxes con piso superior vidriado, terraza, alero y torre de control con banderas. Árboles de copa redonda con variación de verde. En Cel shading: luz cálida y sombra fría.
-- **Siguiente (fase B, D y E).** Texturas pintadas por código para pasto, tierra y asfalto; filtro Painterly; piezas propias de cada circuito (Monza: torre del pit, podio, puente).
+- **Fases B, D y E.** Pinceladas por código sobre pasto y terreno (Cel y Painterly). Estilo `Painterly`: filtro Kuwahara solo sobre el entorno, con máscara por capa (coches, pista, pianos y cielo quedan nítidos); requiere calidad alta o ultra. Puente peatonal con publicidad sobre la recta más larga de cada circuito y podio de Monza en voladizo sobre la pista.
+- **Pendiente visual.** Piezas propias de más circuitos; textura pintada para asfalto (se dejó real a propósito); pasto con hojas solo cerca de la cámara.
 
 ## Futuro: más estilos de render del entorno
 
 | Estilo | Técnica | Costo |
 |---|---|---|
-| `Painterly` | Filtro Kuwahara anisotrópico en postproceso solo sobre el entorno (máscara por capa), texturas de pincel en el fondo. | Medio-alto |
 | `Ink + grain` | Contorno grueso por detección de bordes (profundidad y normales), paleta apagada tipo acuarela, grano de película y viñeta. | Medio |
 
 ## Prioridades acordadas
