@@ -23,6 +23,9 @@
   - `PBR`: materiales físicos (realista).
   - `Cel shading` (por defecto): sombreado en dos bandas (toon ramp), color posterizado y saturado, contorno de tinta por casco invertido (inverted hull, grosor constante en pantalla) y texturas con ruido muestreadas borrosas. En calidad baja se apagan los contornos.
 
+- **Entorno con piezas modulares (fase A) y luz de animación (fase C).** Tribunas por bloques con gradas escalonadas, techo en voladizo con alero de color, columnas, tirantes, baranda, pasillo, muros laterales y banderas. Público dibujado como personas. Edificio de boxes con piso superior vidriado, terraza, alero y torre de control con banderas. Árboles de copa redonda con variación de verde. En Cel shading: luz cálida y sombra fría.
+- **Siguiente (fase B, D y E).** Texturas pintadas por código para pasto, tierra y asfalto; filtro Painterly; piezas propias de cada circuito (Monza: torre del pit, podio, puente).
+
 ## Futuro: más estilos de render del entorno
 
 | Estilo | Técnica | Costo |
