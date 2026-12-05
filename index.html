@@ -715,7 +715,7 @@ function windowsPatch(sh) {
     .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  vWN = normalize(mat3(modelMatrix) * objectNormal);')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
   sh.fragmentShader = 'varying vec3 vWP; varying vec3 vWN;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-  if (abs(vWN.y) < .5) { float hz = vWP.x * vWN.z - vWP.z * vWN.x; float fy = fract(vWP.y / 3.4); float fx = fract(hz / 2.8);
+  if (abs(vWN.y) < .5 && dot(diffuseColor.rgb, vec3(.333)) > .1) { float hz = vWP.x * vWN.z - vWP.z * vWN.x; float fy = fract(vWP.y / 3.4); float fx = fract(hz / 2.8);
     float win = step(.38, fy) * step(fy, .78) * step(.18, fx) * step(fx, .82);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.16, .23, .32), win * .85); }`);
 }
@@ -1519,6 +1519,58 @@ function crowdSprites(list, ctr) {
   g.setAttribute('aCell', new THREE.InstancedBufferAttribute(cell, 1)); g.setAttribute('aPh', new THREE.InstancedBufferAttribute(ph, 1));
   im.computeBoundingSphere(); im.userData.noStyle = true; return im;
 }
+// sección de 20 m de tribuna: gradas, fachada, columnas, techo en voladizo con alero, tirantes, baranda, pasillo, muros laterales y bandera
+function standSection(stands, p, t, nn, side, base, sc, flagC, first, last) {
+  const at = (p, nn, t, o, along, y) => [p.x + nn.x * side * o + t.x * along, p.y + y, p.z + nn.z * side * o + t.z * along];
+  // escalones de la grada (8 filas) debajo del público
+  for (let r = 0; r < 8; r++) stands.box(p.x + nn.x * side * (base + 1 + r * 2), p.y, p.z + nn.z * side * (base + 1 + r * 2), t.x, t.z, 20, 2, 1.2 + r * 1.35, r % 2 ? '#8b939e' : '#9aa2ac');
+  // fachada trasera de color con franja blanca
+  stands.box(p.x + nn.x * side * (base + 16.6), p.y, p.z + nn.z * side * (base + 16.6), t.x, t.z, 20, 1.2, 16, sc);
+  stands.box(p.x + nn.x * side * (base + 17.3), p.y + 12.2, p.z + nn.z * side * (base + 17.3), t.x, t.z, 20, .2, 1.4, '#eef0f2');
+  // columnas traseras y techo en voladizo con alero de color
+  for (const a of [-9.5, 0, 9.5]) { const c = at(p, nn, t, base + 15.6, a, 0); stands.box(c[0], c[1], c[2], t.x, t.z, .6, .6, 16.6, '#e6e8eb'); }
+  stands.box(p.x + nn.x * side * (base + 7), p.y + 16.4, p.z + nn.z * side * (base + 7), t.x, t.z, 20.4, 21, .45, '#f1f2f4', '#b7bec7');
+  stands.box(p.x + nn.x * side * (base - 3.4), p.y + 15.9, p.z + nn.z * side * (base - 3.4), t.x, t.z, 20.4, .35, 1.1, sc);
+  // tirantes diagonales del techo (dos por sección)
+  for (const a of [-5, 5]) { const q0 = at(p, nn, t, base + 15.6, a - .25, 16.6), q1 = at(p, nn, t, base + 15.6, a + .25, 16.6), q2 = at(p, nn, t, base + 2, a + .25, 16.4), q3 = at(p, nn, t, base + 2, a - .25, 16.4);
+    stands.quad(q0, q1, [q1[0], q1[1] + 2.2, q1[2]], [q0[0], q0[1] + 2.2, q0[2]], '#e6e8eb'); stands.quad([q0[0], q0[1] + 2.2, q0[2]], [q1[0], q1[1] + 2.2, q1[2]], q2, q3, '#d4d8dd'); }
+  // muro frontal y baranda
+  stands.box(p.x + nn.x * side * (base - .4), p.y, p.z + nn.z * side * (base - .4), t.x, t.z, 20, .8, 1.2, sc);
+  stands.box(p.x + nn.x * side * (base - .3), p.y + 2.1, p.z + nn.z * side * (base - .3), t.x, t.z, 20, .12, .12, '#f4f5f7');
+  for (const a of [-9, -4.5, 0, 4.5, 9]) { const c = at(p, nn, t, base - .3, a, 1.2); stands.box(c[0], c[1], c[2], t.x, t.z, .1, .1, .95, '#f4f5f7'); }
+  // pasillo (escalera) en el centro de la sección, sobre el público
+  { const w = .7, a0 = at(p, nn, t, base, -w, 1.3), a1 = at(p, nn, t, base, w, 1.3), b1 = at(p, nn, t, base + 16, w, 12.1), b0 = at(p, nn, t, base + 16, -w, 12.1); stands.quad(a0, a1, b1, b0, '#c9ced5'); }
+  // muros laterales al inicio y al final de cada tribuna
+  for (const [isEnd, a] of [[first, -10], [last, 10]]) if (isEnd) {
+    const f0 = at(p, nn, t, base - .8, a, 0), f1 = at(p, nn, t, base + 17.2, a, 0), f2 = at(p, nn, t, base + 17.2, a, 16.4), f3 = at(p, nn, t, base - .8, a, 2.2);
+    stands.quad(f0, f1, f2, f3, sc);
+    // bandera en el techo
+    const fp = at(p, nn, t, base + 14, a, 16.8); stands.box(fp[0], fp[1], fp[2], t.x, t.z, .15, .15, 6, '#e6e8eb');
+    const fl = at(p, nn, t, base + 14, a + .1, 21.2), fr = at(p, nn, t, base + 14, a + 3.1, 21.2);
+    stands.quad(fl, fr, [fr[0], fr[1] + 1.7, fr[2]], [fl[0], fl[1] + 1.7, fl[2]], flagC);
+  }
+}
+// público de un conjunto de secciones: cerca gradas vacías + personas animadas, lejos textura con gente
+function crowdBlocks(crowd, env, crowdMat) {
+  // público por tribuna: cerca, gradas vacías + personas animadas (sprites); lejos, la textura con gente (THREE.LOD)
+  const blocks = new Map(); for (const c of crowd) { if (!blocks.has(c[5])) blocks.set(c[5], []); blocks.get(c[5]).push(c); }
+  const emptyMat = new THREE.MeshStandardMaterial({ map: CROWD_EMPTY, roughness: .95, side: THREE.DoubleSide });
+  const spriteNear = level === 'ultra' ? 380 : level === 'alta' ? 280 : level === 'media' ? 160 : 0;
+  for (const list of blocks.values()) {
+    const pos = [], uv = [], idx = [], ctr = new THREE.Vector3();
+    for (const [p] of list) ctr.add(p); ctr.multiplyScalar(1 / list.length);
+    for (const [p, t, nn, o0, o1] of list) {
+      const L = 10, a = pos.length / 3;
+      for (const [o, y] of [[o0, 1.25], [o1, 12.05]]) for (const sg of [-1, 1]) pos.push(p.x + nn.x * o + t.x * L * sg - ctr.x, p.y + y - ctr.y, p.z + nn.z * o + t.z * L * sg - ctr.z);
+      uv.push(0, 0, 1.3, 0, 0, 1, 1.3, 1); idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); cg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); cg.setIndex(idx); cg.computeVertexNormals();
+    const far = new THREE.Mesh(cg, crowdMat);
+    if (!spriteNear) { far.position.copy(ctr); env.add(far); continue; }
+    const near = new THREE.Group(); near.add(new THREE.Mesh(cg, emptyMat), crowdSprites(list, ctr));
+    const lod = new THREE.LOD(); lod.position.copy(ctr); lod.addLevel(near, 0); lod.addLevel(far, spriteNear); env.add(lod);
+  }
+}
 function footbridge(tr, wL, wR, env, adMat) {
   const n = tr.n, win = Math.max(3, Math.round(120 / tr.ds));
   let best = -1, bs = Infinity;
@@ -1574,7 +1626,6 @@ function trackDetails(data, tr, prof, env, pitMask) {
   // tribunas por bloques de ~100 m separados por un hueco, cada una con su color
   const stepK = Math.max(1, Math.round(20 / tr.ds)), perBlock = 5;
   let sec = 0;
-  const at = (p, nn, t, o, along, y) => [p.x + nn.x * side * o + t.x * along, p.y + y, p.z + nn.z * side * o + t.z * along];
   for (let k = -span; k <= span; k += stepK, sec++) {
     const blk = Math.floor(sec / (perBlock + 1)), inBlk = sec % (perBlock + 1);
     if (inBlk === perBlock) continue; // hueco entre tribunas
@@ -1582,53 +1633,9 @@ function trackDetails(data, tr, prof, env, pitMask) {
     const o0 = side * base, o1 = side * (base + 16);
     const sc = STANDBACK[blk % STANDBACK.length];
     crowd.push([p, t, nn, o0, o1, blk, base]);
-    // escalones de la grada (8 filas) debajo del público
-    for (let r = 0; r < 8; r++) stands.box(p.x + nn.x * side * (base + 1 + r * 2), p.y, p.z + nn.z * side * (base + 1 + r * 2), t.x, t.z, 20, 2, 1.2 + r * 1.35, r % 2 ? '#8b939e' : '#9aa2ac');
-    // fachada trasera de color con franja blanca
-    stands.box(p.x + nn.x * side * (base + 16.6), p.y, p.z + nn.z * side * (base + 16.6), t.x, t.z, 20, 1.2, 16, sc);
-    stands.box(p.x + nn.x * side * (base + 17.3), p.y + 12.2, p.z + nn.z * side * (base + 17.3), t.x, t.z, 20, .2, 1.4, '#eef0f2');
-    // columnas traseras y techo en voladizo con alero de color
-    for (const a of [-9.5, 0, 9.5]) { const c = at(p, nn, t, base + 15.6, a, 0); stands.box(c[0], c[1], c[2], t.x, t.z, .6, .6, 16.6, '#e6e8eb'); }
-    stands.box(p.x + nn.x * side * (base + 7), p.y + 16.4, p.z + nn.z * side * (base + 7), t.x, t.z, 20.4, 21, .45, '#f1f2f4', '#b7bec7');
-    stands.box(p.x + nn.x * side * (base - 3.4), p.y + 15.9, p.z + nn.z * side * (base - 3.4), t.x, t.z, 20.4, .35, 1.1, sc);
-    // tirantes diagonales del techo (dos por sección)
-    for (const a of [-5, 5]) { const q0 = at(p, nn, t, base + 15.6, a - .25, 16.6), q1 = at(p, nn, t, base + 15.6, a + .25, 16.6), q2 = at(p, nn, t, base + 2, a + .25, 16.4), q3 = at(p, nn, t, base + 2, a - .25, 16.4);
-      stands.quad(q0, q1, [q1[0], q1[1] + 2.2, q1[2]], [q0[0], q0[1] + 2.2, q0[2]], '#e6e8eb'); stands.quad([q0[0], q0[1] + 2.2, q0[2]], [q1[0], q1[1] + 2.2, q1[2]], q2, q3, '#d4d8dd'); }
-    // muro frontal y baranda
-    stands.box(p.x + nn.x * side * (base - .4), p.y, p.z + nn.z * side * (base - .4), t.x, t.z, 20, .8, 1.2, sc);
-    stands.box(p.x + nn.x * side * (base - .3), p.y + 2.1, p.z + nn.z * side * (base - .3), t.x, t.z, 20, .12, .12, '#f4f5f7');
-    for (const a of [-9, -4.5, 0, 4.5, 9]) { const c = at(p, nn, t, base - .3, a, 1.2); stands.box(c[0], c[1], c[2], t.x, t.z, .1, .1, .95, '#f4f5f7'); }
-    // pasillo (escalera) en el centro de la sección, sobre el público
-    { const w = .7, a0 = at(p, nn, t, base, -w, 1.3), a1 = at(p, nn, t, base, w, 1.3), b1 = at(p, nn, t, base + 16, w, 12.1), b0 = at(p, nn, t, base + 16, -w, 12.1); stands.quad(a0, a1, b1, b0, '#c9ced5'); }
-    // muros laterales al inicio y al final de cada tribuna
-    const first = inBlk === 0, last = inBlk === perBlock - 1 || k + stepK > span;
-    for (const [isEnd, a] of [[first, -10], [last, 10]]) if (isEnd) {
-      const f0 = at(p, nn, t, base - .8, a, 0), f1 = at(p, nn, t, base + 17.2, a, 0), f2 = at(p, nn, t, base + 17.2, a, 16.4), f3 = at(p, nn, t, base - .8, a, 2.2);
-      stands.quad(f0, f1, f2, f3, sc);
-      // bandera en el techo
-      const fp = at(p, nn, t, base + 14, a, 16.8); stands.box(fp[0], fp[1], fp[2], t.x, t.z, .15, .15, 6, '#e6e8eb');
-      const fl = at(p, nn, t, base + 14, a + .1, 21.2), fr = at(p, nn, t, base + 14, a + 3.1, 21.2);
-      stands.quad(fl, fr, [fr[0], fr[1] + 1.7, fr[2]], [fl[0], fl[1] + 1.7, fl[2]], STANDBACK[(blk + 2) % STANDBACK.length]);
-    }
+    standSection(stands, p, t, nn, side, base, sc, STANDBACK[(blk + 2) % STANDBACK.length], inBlk === 0, inBlk === perBlock - 1 || k + stepK > span);
   }
-  // público por tribuna: cerca, gradas vacías + personas animadas (sprites); lejos, la textura con gente (THREE.LOD)
-  const blocks = new Map(); for (const c of crowd) { if (!blocks.has(c[5])) blocks.set(c[5], []); blocks.get(c[5]).push(c); }
-  const emptyMat = new THREE.MeshStandardMaterial({ map: CROWD_EMPTY, roughness: .95, side: THREE.DoubleSide });
-  const spriteNear = level === 'ultra' ? 380 : level === 'alta' ? 280 : level === 'media' ? 160 : 0;
-  for (const list of blocks.values()) {
-    const pos = [], uv = [], idx = [], ctr = new THREE.Vector3();
-    for (const [p] of list) ctr.add(p); ctr.multiplyScalar(1 / list.length);
-    for (const [p, t, nn, o0, o1] of list) {
-      const L = 10, a = pos.length / 3;
-      for (const [o, y] of [[o0, 1.25], [o1, 12.05]]) for (const sg of [-1, 1]) pos.push(p.x + nn.x * o + t.x * L * sg - ctr.x, p.y + y - ctr.y, p.z + nn.z * o + t.z * L * sg - ctr.z);
-      uv.push(0, 0, 1.3, 0, 0, 1, 1.3, 1); idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-    }
-    const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); cg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); cg.setIndex(idx); cg.computeVertexNormals();
-    const far = new THREE.Mesh(cg, crowdMat);
-    if (!spriteNear) { far.position.copy(ctr); env.add(far); continue; }
-    const near = new THREE.Group(); near.add(new THREE.Mesh(cg, emptyMat), crowdSprites(list, ctr));
-    const lod = new THREE.LOD(); lod.position.copy(ctr); lod.addLevel(near, 0); lod.addLevel(far, spriteNear); env.add(lod);
-  }
+  crowdBlocks(crowd, env, crowdMat);
   const sm = stands.mesh(); if (sm) { sm.userData.ol = true; env.add(sm); }
   try { footbridge(tr, wL, wR, env, adMat); } catch (e) { console.warn('puente', e); }
   const bm = B.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6 })); if (bm) { bm.castShadow = false; env.add(bm); }
@@ -1862,6 +1869,7 @@ async function addOSM(data, tr, prof, minY) {
   const W = ll => tf.toWorld(P(ll));
   // altura del terreno: la del punto de pista más cercano (muestreo grueso)
   const samp = []; for (let i = 0; i < tr.n; i += 8) samp.push(tr.P[i]);
+  const osmStands = [];
   const groundY = (x, z) => { let b = 1e12, y = minY; for (const p of samp) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < b) { b = d; y = p.y; } } return y - .3; };
   const terr = await addSatellite(data, geo, P, tf, minY, tr, prof);
   if (D !== data) return;
@@ -1886,6 +1894,7 @@ async function addOSM(data, tr, prof, minY) {
         if (nb++ > 5000) continue;
         const hh = h || (k === 'stand' ? 14 : 8 + (Math.abs(Math.round(cx * 7 + cz * 3)) % 5));
         const hsh = Math.abs(Math.round(cx * 3 + cz * 7));
+        if (k === 'stand') { osmStands.push({ ring, cx, cz, y }); continue; }
         const ck = chunk(cx, cz), wallC = k === 'stand' ? STANDBACK[hsh % STANDBACK.length] : BLD[hsh % BLD.length], roofC = k === 'stand' ? mixHex(SEATS[Math.abs(Math.round(cx)) % SEATS.length], '#7d8590', .65) : ROOF[hsh % ROOF.length];
         ck.poly(ring, y, hh, wallC, roofC);
         if (k === 'bld' && ring.length <= 24) {
@@ -1908,6 +1917,32 @@ async function addOSM(data, tr, prof, minY) {
   const g = new THREE.Group();
   const bMat = winMat();
   for (const cb of chunks.values()) { const mb = cb.mesh(bMat); if (mb) { mb.userData.ol = true; g.add(mb); } }
+  // tribunas de OSM: se arman como tribunas de verdad (gradas, techo, público) orientadas hacia la pista
+  if (osmStands.length) {
+    const SB = boxBatch(), crowd = [], crowdMat = new THREE.MeshStandardMaterial({ map: CROWD, roughness: .95, side: THREE.DoubleSide });
+    osmStands.slice(0, 60).forEach(({ ring, cx, cz, y }, si) => {
+      let sxx = 0, szz = 0, sxz = 0; for (const [x, z] of ring) { sxx += (x - cx) ** 2; szz += (z - cz) ** 2; sxz += (x - cx) * (z - cz); }
+      const th = .5 * Math.atan2(2 * sxz, sxx - szz), ax = Math.cos(th), az = Math.sin(th), px = -az, pz = ax;
+      let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9;
+      for (const [x, z] of ring) { const a = (x - cx) * ax + (z - cz) * az, b = (x - cx) * px + (z - cz) * pz; a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b); }
+      const L = a1 - a0; if (L < 12) return;
+      let tp = samp[0], dm = 1e18; for (const q of samp) { const d = (q.x - cx) ** 2 + (q.z - cz) ** 2; if (d < dm) { dm = d; tp = q; } }
+      const toT = (tp.x - cx) * px + (tp.z - cz) * pz, fb = toT > 0 ? b1 : b0, bx = toT > 0 ? -px : px, bz = toT > 0 ? -pz : pz;
+      const nSec = Math.max(1, Math.round(L / 20)), sc = STANDBACK[si % STANDBACK.length], flag = STANDBACK[(si + 2) % STANDBACK.length];
+      const t = { x: ax, z: az }, nn = { x: bx, z: bz };
+      for (let q = 0; q < nSec; q++) {
+        const al = a0 + (q + .5) * (L / nSec), fx = cx + ax * al + px * fb, fz = cz + az * al + pz * fb;
+        const pp = new THREE.Vector3(fx, y, fz);
+        // base de hormigón que baja al terreno (OSM marca el centro; en pendiente la tribuna quedaría flotando)
+        SB.box(fx + bx * 8.2, y - 8, fz + bz * 8.2, ax, az, 20.2, 18, 8.6, '#8b939e', '#8b939e');
+        standSection(SB, pp, t, nn, 1, 0, sc, flag, q === 0, q === nSec - 1);
+        crowd.push([pp, t, nn, 0, 16, 'o' + si, 0]);
+        if (!world.userData.standAt) { world.userData.standAt = pp.clone(); world.userData.standTh = Math.atan2(-nn.z, -nn.x) + .5; }
+      }
+    });
+    const sm = SB.mesh(); if (sm) { sm.userData.ol = true; g.add(sm); }
+    crowdBlocks(crowd, g, crowdMat);
+  }
   const mf = F.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide })); if (mf) { mf.castShadow = false; g.add(mf); }
   if (trees.length) {
     // árboles por bloques de 300 m: cerca la copa detallada, lejos una versión de pocos polígonos (THREE.LOD)
@@ -2848,7 +2883,7 @@ function frame(now) {
 setPlayIcon(); setCam('libre'); applyQuality(); applySky('dia');
 startDemo();
 requestAnimationFrame(frame);
-window.__rebufo = { perf, renderer, get D() { return D; }, setCam, get simT() { return simT; }, set simT(v) { simT = v; } };
+window.__rebufo = { perf, renderer, orb, get world() { return world; }, get D() { return D; }, setCam, get simT() { return simT; }, set simT(v) { simT = v; } };
 }
 </script>
 </body>
