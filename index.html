@@ -510,6 +510,21 @@ async function api(path, compactOk) {
   throw new Error(lastErr || 'OpenF1 está limitando las peticiones. Espera un minuto y vuelve a intentar.');
 }
 const isoQ = ms => new Date(ms).toISOString().replace('Z', '');
+// OpenF1 repite a veces la última posición y luego salta (el coche avanza "a golpes"):
+// se quitan las repeticiones y se suaviza un poco el recorrido (filtro 1-2-1 sin cruzar huecos)
+function cleanPath(ts, w) {
+  const T = [], X = [], Y = [], Z = [];
+  for (let i = 0; i < ts.length; i++) {
+    const k = T.length - 1;
+    if (k >= 0) {
+      const same = Math.abs(w[i].x - X[k]) < .01 && Math.abs(w[i].z - Z[k]) < .01;
+      if (ts[i] - T[k] < 30 || (same && ts[i] - T[k] < 2500)) continue;
+    }
+    T.push(ts[i]); X.push(w[i].x); Y.push(w[i].y); Z.push(w[i].z);
+  }
+  const sm = A => A.map((v, i) => (i === 0 || i === A.length - 1 || T[i + 1] - T[i - 1] > 2500) ? v : (A[i - 1] + 2 * v + A[i + 1]) / 4);
+  return { t: Float64Array.from(T), x: Float32Array.from(sm(X)), y: Float32Array.from(sm(Y)), z: Float32Array.from(sm(Z)) };
+}
 async function loadReal(sess, A, B, progress) {
   const k = sess.session_key;
   progress('Pilotos…', .02);
@@ -597,7 +612,7 @@ async function loadReal(sess, A, B, progress) {
     const ps = posAll.filter(q => q.driver_number === n).map(q => ({ t: pd(q.date) - t0, p: q.position })).sort((a, b) => a.t - b.t);
     return { num: n, code: d.name_acronym || String(n), name: d.full_name || d.broadcast_name || '', team: d.team_name || '', color: '#' + (d.team_colour || '8a8f98'),
       grid: ps.length ? ps[0].p : 99,
-      t: Float64Array.from(rc.pts.map(p => p.t - t0)), x: Float32Array.from(w.map(p => p.x)), y: Float32Array.from(w.map(p => p.y)), z: Float32Array.from(w.map(p => p.z)),
+      ...cleanPath(rc.pts.map(p => p.t - t0), w),
       laps: lp.length ? lp : [{ n: A, t: 0 }], pos: ps,
       gap: ints.filter(q => q.driver_number === n).map(q => ({ t: pd(q.date) - t0, g: q.gap_to_leader, i: q.interval })).sort((a, b) => a.t - b.t),
       tel: null, telState: 'none',
@@ -1136,10 +1151,13 @@ function sample(c, t, out) {
   if (n < 2 || t < T[0] - 1500 || t > T[n - 1] + 2500) return false;
   const i = Math.min(n - 2, bsearch(T, t));
   if (T[i + 1] - T[i] > 4000) { out.set(c.x[i], c.y[i], c.z[i]); return true; }
-  const u = Math.max(0, Math.min(1, (t - T[i]) / (T[i + 1] - T[i])));
+  // Hermite con tangentes por tiempo real entre muestras (no asume intervalos iguales como Catmull-Rom uniforme)
+  const h = T[i + 1] - T[i], u = Math.max(0, Math.min(1, (t - T[i]) / h));
   const a = Math.max(0, i - 1), d = Math.min(n - 1, i + 2), u2 = u * u, u3 = u2 * u;
-  const cr = (A, p0, p1, p2, p3) => .5 * (2 * p1 + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 + (-p0 + 3 * p1 - 3 * p2 + p3) * u3);
-  out.set(cr(0, c.x[a], c.x[i], c.x[i + 1], c.x[d]), cr(0, c.y[a], c.y[i], c.y[i + 1], c.y[d]), cr(0, c.z[a], c.z[i], c.z[i + 1], c.z[d]));
+  const ta = Math.max(1, T[i + 1] - T[a]), td = Math.max(1, T[d] - T[i]);
+  const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
+  const hm = (A) => h00 * A[i] + h10 * h * (A[i + 1] - A[a]) / ta + h01 * A[i + 1] + h11 * h * (A[d] - A[i]) / td;
+  out.set(hm(c.x), hm(c.y), hm(c.z));
   return true;
 }
 function latest(arr, t, key) { if (!arr.length || arr[0].t > t) return null; let lo = 0, hi = arr.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (arr[m].t <= t) lo = m; else hi = m - 1; } return arr[lo][key]; }
@@ -1166,7 +1184,7 @@ function standings() {
 }
 
 /* ---------- cámaras ---------- */
-const CAMS = [['libre', 'Pista'], ['orbita', 'Órbita'], ['chase', 'Persecución'], ['tcam', 'T-cam'], ['heli', 'Helicóptero'], ['auto', 'Director']];
+const CAMS = [['orbita', 'Órbita'], ['chase', 'Persecución'], ['tcam', 'T-cam'], ['heli', 'Helicóptero'], ['auto', 'Director']];
 let camMode = 'libre', autoSub = 'chase', autoT = 0, labelsOn = true, focus = null;
 const orb = { theta: .7, phi: .85, dist: 900, target: new THREE.Vector3() }, orbCenter = new THREE.Vector3();
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), want = new THREE.Vector3(), wantLook = new THREE.Vector3();
@@ -1583,7 +1601,7 @@ function footbridge(tr, wL, wR, env, adMat) {
   if (world) world.userData.bridgeI = best;
   const p = tr.P[best], t = tr.T[best], nn = tr.N[best], a = -(wL(best) + 19), b = wR(best) + 19, B = boxBatch();
   const at = (o, y, al = 0) => [p.x + nn.x * o + t.x * al, p.y + y, p.z + nn.z * o + t.z * al];
-  for (const o of [a, b]) { const c = at(o, 0); B.box(c[0], c[1], c[2], t.x, t.z, 4, 4, 9.6, '#d9dde2', '#9aa1aa'); }
+  for (const o of [a, b]) { const c = at(o, -12); B.box(c[0], c[1], c[2], t.x, t.z, 4, 4, 21.6, '#d9dde2', '#9aa1aa'); }
   const mid = at((a + b) / 2, 7); B.box(mid[0], mid[1], mid[2], nn.x, nn.z, b - a + 4, 3.2, .5, '#c9ced5');
   const rf = at((a + b) / 2, 9.6); B.box(rf[0], rf[1], rf[2], nn.x, nn.z, b - a + 4.4, 4, .35, '#f1f2f4');
   for (const al of [-1.5, 1.5]) { const c = at((a + b) / 2, 7.5, al); B.box(c[0], c[1], c[2], nn.x, nn.z, b - a, .12, 2.1, '#e6e8eb'); }
@@ -1620,7 +1638,7 @@ function trackDetails(data, tr, prof, env, pitMask) {
   // tribunas con techo y público en la recta principal
   const span = Math.min(Math.floor(230 / tr.ds), n >> 3), stands = boxBatch();
   const crowdMat = new THREE.MeshStandardMaterial({ map: CROWD, roughness: .95, side: THREE.DoubleSide }); 
-  const crowd = [];
+  const crowd = [], standCenters = []; env.userData.standCenters = standCenters;
   let side = -1;
   if (data.pit && data.pit.length > 6) { const pn = nearIndex(buildTrack(data.pit, false)); side = pn(p0.x + nn0.x * 25, p0.z + nn0.z * 25).d < pn(p0.x - nn0.x * 25, p0.z - nn0.z * 25).d ? -1 : 1; }
   // tribunas por bloques de ~100 m separados por un hueco, cada una con su color
@@ -1633,6 +1651,7 @@ function trackDetails(data, tr, prof, env, pitMask) {
     const o0 = side * base, o1 = side * (base + 16);
     const sc = STANDBACK[blk % STANDBACK.length];
     crowd.push([p, t, nn, o0, o1, blk, base]);
+    standCenters.push([p.x + nn.x * side * (base + 8), p.z + nn.z * side * (base + 8)]);
     standSection(stands, p, t, nn, side, base, sc, STANDBACK[(blk + 2) % STANDBACK.length], inBlk === 0, inBlk === perBlock - 1 || k + stepK > span);
   }
   crowdBlocks(crowd, env, crowdMat);
@@ -1894,7 +1913,10 @@ async function addOSM(data, tr, prof, minY) {
         if (nb++ > 5000) continue;
         const hh = h || (k === 'stand' ? 14 : 8 + (Math.abs(Math.round(cx * 7 + cz * 3)) % 5));
         const hsh = Math.abs(Math.round(cx * 3 + cz * 7));
-        if (k === 'stand') { osmStands.push({ ring, cx, cz, y }); continue; }
+        const pc = (world.userData.env && world.userData.env.userData.standCenters) || [];
+        const nearProc = R => pc.some(([x, z]) => (x - cx) ** 2 + (z - cz) ** 2 < R * R);
+        if (k === 'stand') { if (!nearProc(55) && !osmStands.some(o => (o.cx - cx) ** 2 + (o.cz - cz) ** 2 < 30 * 30)) osmStands.push({ ring, cx, cz, y }); continue; }
+        if (nearProc(32)) continue;
         const ck = chunk(cx, cz), wallC = k === 'stand' ? STANDBACK[hsh % STANDBACK.length] : BLD[hsh % BLD.length], roofC = k === 'stand' ? mixHex(SEATS[Math.abs(Math.round(cx)) % SEATS.length], '#7d8590', .65) : ROOF[hsh % ROOF.length];
         ck.poly(ring, y, hh, wallC, roofC);
         if (k === 'bld' && ring.length <= 24) {
